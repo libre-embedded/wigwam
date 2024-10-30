@@ -2,6 +2,8 @@
 name: wigwam
 description: The supreme art of war is to subdue the enemy without fighting.
 
+main_branch: main
+
 version:
   major: 0
   minor: 1
