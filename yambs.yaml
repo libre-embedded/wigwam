@@ -1,13 +1,13 @@
 # =====================================
 # generator=datazen
 # version=3.1.4
-# hash=2f34013dc2fdb0964f89c94284f313d8
+# hash=172aa453d208e6853fb8e68293a2d67d
 # =====================================
 ---
 project:
   name: wigwam
 
-  github: {owner: &self vkottler}
+  github: {owner: &self libre-embedded}
   version: {major: 0, minor: 1, patch: 0}
 variants:
   clang:

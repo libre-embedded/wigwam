@@ -2,14 +2,14 @@
     =====================================
     generator=datazen
     version=3.1.4
-    hash=20fa8235060b966b40e2f8f76f11cc30
+    hash=a1cdfc59ef5361f2262ca8b3a03e6488
     =====================================
 -->
 
-# wigwam ([0.1.0](https://github.com/vkottler/wigwam/releases/tag/0.1.0))
+# wigwam ([0.1.0](https://github.com/libre-embedded/wigwam/releases/tag/0.1.0))
 
-[![codecov](https://codecov.io/gh/vkottler/wigwam/branch/main/graph/badge.svg)](https://codecov.io/gh/vkottler/wigwam)
-![Build Status](https://github.com/vkottler/wigwam/actions/workflows/yambs-project.yml/badge.svg)
+[![codecov](https://codecov.io/gh/libre-embedded/wigwam/branch/main/graph/badge.svg)](https://codecov.io/gh/libre-embedded/wigwam)
+![Build Status](https://github.com/libre-embedded/wigwam/actions/workflows/yambs-project.yml/badge.svg)
 
 *The supreme art of war is to subdue the enemy without fighting.*
 
