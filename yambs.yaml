@@ -1,0 +1,25 @@
+# =====================================
+# generator=datazen
+# version=3.1.4
+# hash=2f34013dc2fdb0964f89c94284f313d8
+# =====================================
+---
+project:
+  name: wigwam
+
+  github: {owner: &self vkottler}
+  version: {major: 0, minor: 1, patch: 0}
+variants:
+  clang:
+    suffix: &clang_version "-18"
+
+  debug:
+    suffix: &gcc_version "-13"
+  opt:
+    suffix: *gcc_version
+
+  clang-opt:
+    suffix: *clang_version
+
+includes:
+  - local/yambs.yaml
