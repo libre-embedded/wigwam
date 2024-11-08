@@ -3,5 +3,8 @@ includes:
   - ../config/python/yambs/cflag_groups.yaml
 
 dependencies:
+  # Can use for local development.
+  # - directory: ../../vkottler/coral
+  #   as_source: true
   - github: {repo: coral, owner: vkottler}
     as_source: true
