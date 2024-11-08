@@ -1,3 +1,7 @@
 ---
 includes:
   - ../config/python/yambs/cflag_groups.yaml
+
+dependencies:
+  - github: {repo: coral, owner: vkottler}
+    as_source: true
