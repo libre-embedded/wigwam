@@ -1,0 +1,51 @@
+---
+includes_left:
+  - package://runtimepy/server.yaml
+  # - /opt/libre-embedded/src/libre-embedded/apothecary/tasks/factories.yaml
+
+factories:
+  - {name: tasks.programs.Wigwam}
+
+port_overrides:
+  runtimepy_http_server: 8000
+
+  usb0_rx: &usb0_rx 8003
+  usb1_rx: &usb1_rx 8004
+
+ports:
+  - {name: usb0_rx, type: udp}
+  - {name: usb1_rx, type: udp}
+
+clients:
+  - factory: udp_null
+    name: usb0_rx
+    kwargs:
+      local_addr: [127.0.0.1, "$usb0_rx"]
+  - factory: udp_null
+    name: usb1_rx
+    kwargs:
+      local_addr: [127.0.0.1, "$usb1_rx"]
+
+tasks:
+  - name: ttyUSB0
+    factory: wigwam
+    period_s: 0.1
+    config:
+      extra_exec_args:
+        - /dev/ttyUSB0  # device path
+        - &baud 115200  # baud rate
+        - 8001  # rx port
+        - *usb0_rx  # tx port
+
+  - name: ttyUSB1
+    factory: wigwam
+    period_s: 0.1
+    config:
+      extra_exec_args:
+        - /dev/ttyUSB1  # device path
+        - *baud  # baud rate
+        - 8002  # rx port
+        - *usb1_rx  # tx port
+
+app:
+  - runtimepy.net.apps.wait_for_stop

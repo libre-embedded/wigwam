@@ -1,38 +1,46 @@
-/* third-party */
-#include "coral/cli/CommandLineApp.h"
+/* internal */
+#include "app.h"
 
-static Coral::PrintfLogger logger;
-static Coral::CommandLineApp::Processor::Buffer cli_input;
+/* linux */
+#include <termios.h>
+
+void cobs_entry(Coral::CommandLine &cli)
+{
+    (void)cli;
+
+    // arg 0 - string (file path)
+    const char *path = cli.at<0>();
+
+    // do we need to convert an into to one of these enum instances??
+    Wigwam::get_logger().log("%u\n", B0);
+    Wigwam::get_logger().log("%u\n", B115200);
+    Wigwam::get_logger().log("%u\n", B1152000);
+
+    // arg 1 - uint64 (baud rate)
+    // open file, set baud rate + setup fd read hook
+
+    // arg 2 - uint16 (udp rx)
+    // start listening for messages
+
+    // arg 3 - uint16
+    // arg 4 - string (default '127.0.0.1')
+    // what are the DNS interfaces?
+
+    /* parse args out of CLI, pass to strictly-typed entry */
+    if (path)
+    {
+        // do stuff
+    }
+}
 
 void register_commands(Coral::CommandLineApp &app)
 {
-    /*
-     * Register sub-command for COBS interface. Implement these in regular
-     * package sources.
-     */
-    (void)app;
+    app.add_handler("cobs", cobs_entry,
+                    "<device path> <baud rate> <rx port> <tx port> [<tx host> "
+                    "(default: '127.0.0.1')]");
 }
-
-static const char *default_args[] = {"help"};
 
 int main(int argc, const char **argv)
 {
-    if (argc <= 1)
-    {
-        argv = default_args;
-        argc = 1;
-        logger.log("No arguments provided, using default '%s'.\n",
-                   default_args[0]);
-    }
-    else
-    {
-        /* Ignore the path to this program. */
-        argv++;
-        argc--;
-    }
-
-    Coral::CommandLineApp app(register_commands, cli_input, &logger);
-    app.process(argv, argc);
-
-    return 0;
+    return Wigwam::invoke_main(register_commands, argc, argv);
 }
