@@ -5,7 +5,7 @@ namespace Wigwam
 
 Serial::Serial(int fd, Epoll &_epoll)
     : term(fd, false /* auto close */), echo(false), encoder(), decoder(),
-      epoll(_epoll), sending(false)
+      epoll(_epoll), sending(false), can_stage(true), encoding(false)
 {
     /* Configure file descriptor. */
     assert(Coral::fd_set_blocking_state(term.fd));
@@ -24,6 +24,8 @@ Serial::Serial(int fd, Epoll &_epoll)
             while (read(fd, &data, 1) > 0)
             {
                 rx.push(data, true /* drop */);
+
+                // should delete this as it bypasses cobs
                 if (echo)
                 {
                     tx.push(data, true /* drop */);
@@ -38,6 +40,7 @@ Serial::Serial(int fd, Epoll &_epoll)
             uint8_t data;
             assert(tx.pop(data));
             assert(write(fd, &data, 1));
+            poll_encode();
             check_tx_empty(fd);
         }
 
@@ -57,6 +60,38 @@ void Serial::check_tx_empty(int fd)
     {
         assert(epoll.mod(fd, EPOLLIN));
         sending = false;
+    }
+}
+
+bool Serial::stage(const uint8_t *_data, std::size_t _length)
+{
+    bool result = false;
+
+    if (can_stage)
+    {
+        result = encoder.stage(_data, _length);
+        if (result)
+        {
+            can_stage = false;
+            encoding = true;
+            poll_encode();
+        }
+    }
+
+    return result;
+}
+
+void Serial::poll_encode(void)
+{
+    if (encoding)
+    {
+        if (encoder.encode(tx))
+        {
+            encoding = false;
+
+            // callback interface for this?
+            can_stage = true;
+        }
     }
 }
 

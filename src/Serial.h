@@ -25,15 +25,21 @@ class Serial
 
     Serial(int fd, Epoll &_epoll);
 
+    /* Configuring. */
     bool set_baud(long baud);
-    void set_message_callback(Decoder::MessageCallback callback);
 
-    /* Needs an interface for sending messages. */
+    /* Messaging. */
+    void set_message_callback(Decoder::MessageCallback callback);
+    bool stage(const uint8_t *_data, std::size_t _length);
+    // add an interface for "can stage next message" (should this be passed
+    // with 'stage' ?) callback
 
     void service_tx_impl(TxBuffer *buf);
     void service_rx_impl(RxBuffer *buf);
 
     Coral::Termios term;
+
+    // should delete this as it bypasses cobs
     bool echo;
 
   protected:
@@ -41,8 +47,11 @@ class Serial
     Decoder decoder;
     Epoll &epoll;
     bool sending;
+    bool can_stage;
+    bool encoding;
 
     void check_tx_empty(int fd);
+    void poll_encode(void);
 };
 
 } // namespace Wigwam
