@@ -1,0 +1,96 @@
+#include "Serial.h"
+
+namespace Wigwam
+{
+
+Serial::Serial(int fd, Epoll &_epoll)
+    : term(fd, false /* auto close */), echo(false), encoder(), decoder(),
+      epoll(_epoll), sending(false)
+{
+    /* Configure file descriptor. */
+    assert(Coral::fd_set_blocking_state(term.fd));
+
+    /* Configure terminal. */
+    assert(term.set_echo(false));
+    assert(term.set_canonical(false));
+    assert(term.setattrs());
+
+    /* Register I/O handler. */
+    assert(epoll.event_handler(term.fd, [this](int fd, uint32_t events) {
+        /* Handle input. */
+        if (events & EPOLLIN)
+        {
+            char data = '\0';
+            while (read(fd, &data, 1) > 0)
+            {
+                rx.push(data, true /* drop */);
+                if (echo)
+                {
+                    tx.push(data, true /* drop */);
+                }
+            }
+        }
+
+        /* Handle output. */
+        if (events & EPOLLOUT)
+        {
+            /* Only handle one transmit iteration. */
+            uint8_t data;
+            assert(tx.pop(data));
+            assert(write(fd, &data, 1));
+            check_tx_empty(fd);
+        }
+
+        return true;
+    }));
+    assert(epoll.add(term.fd, EPOLLIN));
+}
+
+void Serial::set_message_callback(Decoder::MessageCallback callback)
+{
+    decoder.set_message_callback(callback);
+}
+
+void Serial::check_tx_empty(int fd)
+{
+    if (tx.empty())
+    {
+        assert(epoll.mod(fd, EPOLLIN));
+        sending = false;
+    }
+}
+
+bool Serial::set_baud(long baud)
+{
+    speed_t speed;
+
+    /* Could be upgraded to handle setting a non-standard baud rate. */
+    bool result = Coral::baud_to_speed(baud, speed);
+
+    if (result)
+    {
+        result = cfsetspeed(&term.current, speed) == 0;
+    }
+
+    return result;
+}
+
+void Serial::service_tx_impl(TxBuffer *buf)
+{
+    (void)buf;
+
+    /* Ensure epoll is configured to drain this buffer. */
+    if (not sending)
+    {
+        sending = true;
+        assert(epoll.mod(term.fd, EPOLLIN | EPOLLOUT));
+    }
+}
+
+void Serial::service_rx_impl(RxBuffer *buf)
+{
+    /* Decode messages (which will trigger decoder's register callback). */
+    decoder.dispatch(*buf);
+}
+
+} // namespace Wigwam
