@@ -1,4 +1,5 @@
 /* third-party */
+#include "coral/buffer/PcBuffer.h"
 #include "coral/cli/Termios.h"
 #include "coral/cli/termios_util.h"
 
@@ -9,40 +10,6 @@
 
 namespace Wigwam
 {
-
-static void _echo_input(int data)
-{
-    std::cout << int(data);
-    if (iscntrl(data))
-    {
-        std::cout << " <cntrl>";
-    }
-    else
-    {
-        std::cout << " (" << data << ")";
-    }
-    std::cout << std::endl;
-}
-
-static bool _echo_handler(int fd, uint32_t events)
-{
-    bool result = events & EPOLLIN;
-
-    /* Read from the file descriptor. */
-    if (result)
-    {
-        char data = '\0';
-        while (read(fd, &data, 1) == 1 && result)
-        {
-            /* echo for now? */
-            assert(write(fd, &data, 1));
-
-            _echo_input(data);
-        }
-    }
-
-    return result;
-}
 
 static void configure_port(Coral::Termios &term, long baud)
 {
@@ -80,8 +47,50 @@ void cobs_entry(Coral::CommandLine &cli)
 
     configure_port(term, baud);
 
-    /* Set up input handling. */
-    assert(app.epoll.event_handler(term.fd, _echo_handler));
+    Coral::PcBuffer<256, char> output_buffer;
+
+    assert(app.epoll.event_handler(
+        term.fd, [&output_buffer, &app](int fd, uint32_t events) {
+            /* Handle input. */
+            if (events & EPOLLIN)
+            {
+                char data = '\0';
+                while (read(fd, &data, 1) > 0)
+                {
+                    assert(output_buffer.push(data));
+
+                    std::cout << int(data);
+                    if (iscntrl(data))
+                    {
+                        std::cout << " <cntrl>";
+                    }
+                    else
+                    {
+                        std::cout << " (" << data << ")";
+                    }
+                    std::cout << std::endl;
+                }
+            }
+
+            /* Handle output. */
+            if (events & EPOLLOUT)
+            {
+                char data;
+                assert(output_buffer.pop(data));
+                assert(write(fd, &data, 1));
+
+                if (output_buffer.empty())
+                {
+                    assert(app.epoll.mod(fd, EPOLLIN));
+                }
+            }
+            else if (not output_buffer.empty())
+            {
+                assert(app.epoll.mod(fd, events | EPOLLOUT));
+            }
+
+            return true;
+        }));
     app.epoll.add(term.fd, EPOLLIN);
 
     // demo receiving characters (epoll?)

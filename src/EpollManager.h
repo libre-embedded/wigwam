@@ -117,12 +117,14 @@ template <int max_events = 64> class EpollManager
             result = epoll_ctl(epoll_fd, op, fd, &event) == 0;
         }
 
+        /*
         std::string fd_string = "poll fd(" + std::to_string(fd) + ")";
         Coral::print_verb_name_condition(fd_string,
                                          op == op_add   ? "add"
                                          : op == op_mod ? "mod"
                                                         : "del",
                                          result);
+         */
 
         return result;
     }
