@@ -17,6 +17,7 @@ int invoke_main(Coral::CommandLineApp::CommandRegistration register_commands,
     static Coral::CommandLineApp::Processor::Buffer cli_input;
 
     static const char *default_args[] = {"help"};
+    const char *program = argv[0];
 
     if (argc <= 1)
     {
@@ -34,7 +35,7 @@ int invoke_main(Coral::CommandLineApp::CommandRegistration register_commands,
 
     Coral::CommandLineApp app(register_commands, cli_input, &logger);
     app.process(argv, argc);
-
+    logger.log("(%s) Nominal application exit.\n", program);
     return 0;
 }
 
