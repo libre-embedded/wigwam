@@ -17,6 +17,7 @@ void cobs_entry(Coral::CommandLine &cli)
     /* Initialize application. */
     WigwamApp app;
     app.setup_signal_handling();
+    app.setup_stdio_terminal();
 
     // arg 0 - string (file path)
     const char *path = cli.at<0>(&app.log);
@@ -28,6 +29,7 @@ void cobs_entry(Coral::CommandLine &cli)
     long baud;
     assert(cli.as_long<1>(baud, &app.log));
     assert(serial.set_baud(baud));
+    serial.term.info();
 
     /* turn on echo for now */
     serial.echo = true;

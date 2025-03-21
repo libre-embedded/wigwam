@@ -13,7 +13,6 @@ Serial::Serial(int fd, Epoll &_epoll)
     /* Configure terminal. */
     assert(term.set_echo(false));
     assert(term.set_canonical(false));
-    assert(term.setattrs());
 
     /* Register I/O handler. */
     assert(epoll.event_handler(term.fd, [this](int fd, uint32_t events) {
@@ -21,7 +20,7 @@ Serial::Serial(int fd, Epoll &_epoll)
         if (events & EPOLLIN)
         {
             char data = '\0';
-            while (read(fd, &data, 1) > 0)
+            while (read(fd, &data, 1) == 1)
             {
                 rx.push(data, true /* drop */);
 
@@ -39,7 +38,7 @@ Serial::Serial(int fd, Epoll &_epoll)
             /* Only handle one transmit iteration. */
             uint8_t data;
             assert(tx.pop(data));
-            assert(write(fd, &data, 1));
+            assert(write(fd, &data, 1) == 1);
             poll_encode();
             check_tx_empty(fd);
         }
@@ -105,6 +104,7 @@ bool Serial::set_baud(long baud)
     if (result)
     {
         result = cfsetspeed(&term.current, speed) == 0;
+        assert(term.setattrs());
     }
 
     return result;
