@@ -28,7 +28,7 @@ void cobs_entry(Coral::CommandLine &cli)
     // arg 1 - baud rate
     long baud;
     assert(cli.as_long<1>(baud, &app.log));
-    assert(serial.set_baud(baud));
+    assert(serial.term.set_baud(baud));
     serial.term.info();
 
     // test message loopback

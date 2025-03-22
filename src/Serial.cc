@@ -72,22 +72,6 @@ bool Serial::stage(const uint8_t *_data, std::size_t _length)
     return result;
 }
 
-bool Serial::set_baud(long baud)
-{
-    speed_t speed;
-
-    /* Could be upgraded to handle setting a non-standard baud rate. */
-    bool result = Coral::baud_to_speed(baud, speed);
-
-    if (result)
-    {
-        result = cfsetspeed(&term.current, speed) == 0;
-        assert(term.setattrs());
-    }
-
-    return result;
-}
-
 void Serial::service_tx_impl(TxBuffer *buf)
 {
     (void)buf;

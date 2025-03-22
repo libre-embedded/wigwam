@@ -26,9 +26,6 @@ class Serial
 
     Serial(int fd, Epoll &_epoll);
 
-    /* Configuring. */
-    bool set_baud(long baud);
-
     /* Messaging. */
     void set_message_callback(Decoder::MessageCallback callback);
 
