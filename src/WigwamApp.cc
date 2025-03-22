@@ -1,4 +1,8 @@
+/* internal */
 #include "WigwamApp.h"
+
+/* toolchain */
+#include <sstream>
 
 namespace Wigwam
 {
@@ -55,40 +59,40 @@ void WigwamApp::setup_stdio_terminal(void)
     {
         return;
     }
+    term = new Terminal(
+        fd, epoll, [this](Terminal::RxBuffer *buf) { input_callback(buf); });
+}
 
-    /* Configure terminal. */
-    term = new Coral::Termios(fd);
-    assert(Coral::fd_set_blocking_state(fd));
-    assert(term->set_echo(false));
-    assert(term->set_canonical(false));
+void WigwamApp::input_callback(Terminal::RxBuffer *buf)
+{
+    uint8_t data;
 
-    /* Set up input handling. */
-    assert(epoll.event_handler(fd, [this](int fd, uint32_t events) {
-        (void)this;
-        (void)fd;
+    std::ostringstream output;
 
-        if (events & EPOLLIN)
+    while (not buf->empty())
+    {
+        buf->pop(data);
+
+        switch (data)
         {
-            char data = '\0';
-            while (read(fd, &data, 1) == 1)
+        case 'q':
+            term->quit = true;
+            break;
+        default:
+            output << int(data);
+            if (iscntrl(data))
             {
-                /* shouldn't directly write to stdout */
-                std::cout << int(data);
-                if (iscntrl(data))
-                {
-                    std::cout << " <cntrl>";
-                }
-                else
-                {
-                    std::cout << " (" << data << ")";
-                }
-                std::cout << std::endl;
+                output << " <cntrl>";
             }
+            else
+            {
+                output << " (" << (char)data << ")";
+            }
+            output << std::endl;
         }
+    }
 
-        return true;
-    }));
-    assert(epoll.add(fd, EPOLLIN));
+    term->puts(output.str());
 }
 
 } // namespace Wigwam

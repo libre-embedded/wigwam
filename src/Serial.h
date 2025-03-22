@@ -9,7 +9,7 @@
 #include "coral/io/file_descriptors.h"
 
 /* internal */
-#include "EpollManager.h"
+#include "EpollMixin.h"
 
 namespace Wigwam
 {
@@ -17,7 +17,8 @@ namespace Wigwam
 static constexpr size_t serial_mtu = 8192;
 
 class Serial
-    : public Coral::FullDuplexBuffer<Serial, serial_mtu, serial_mtu, uint8_t>
+    : public Coral::FullDuplexBuffer<Serial, serial_mtu, serial_mtu, uint8_t>,
+      public EpollMixin
 {
   public:
     using Encoder = Coral::Cobs::MessageEncoder;
@@ -30,28 +31,50 @@ class Serial
 
     /* Messaging. */
     void set_message_callback(Decoder::MessageCallback callback);
+
     bool stage(const uint8_t *_data, std::size_t _length);
+    inline bool stage(const char *message)
+    {
+        return stage((const uint8_t *)message, strlen(message));
+    }
+    inline bool stage(const std::string message)
+    {
+        return stage(message.data());
+    }
+
     // add an interface for "can stage next message" (should this be passed
     // with 'stage' ?) callback
+    inline bool tx_ready()
+    {
+        return can_stage;
+    }
 
     void service_tx_impl(TxBuffer *buf);
     void service_rx_impl(RxBuffer *buf);
 
     Coral::Termios term;
 
-    // should delete this as it bypasses cobs
-    bool echo;
-
   protected:
     Encoder encoder;
     Decoder decoder;
-    Epoll &epoll;
-    bool sending;
     bool can_stage;
-    bool encoding;
 
-    void check_tx_empty(int fd);
-    void poll_encode(void);
+    inline void check_tx_empty(int _fd)
+    {
+        if (tx.empty() and sending)
+        {
+            assert(mod_sending(_fd, false));
+        }
+    }
+
+    inline void poll_encode(void)
+    {
+        if (not can_stage and encoder.encode(tx))
+        {
+            // callback?
+            can_stage = true;
+        }
+    }
 };
 
 } // namespace Wigwam

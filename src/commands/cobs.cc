@@ -31,10 +31,7 @@ void cobs_entry(Coral::CommandLine &cli)
     assert(serial.set_baud(baud));
     serial.term.info();
 
-    /* turn on echo for now */
-    serial.echo = true;
-
-    // demo receiving characters (epoll?)
+    // test message loopback
 
     // arg 2 - uint16 (udp rx)
     // start listening for messages
@@ -44,10 +41,7 @@ void cobs_entry(Coral::CommandLine &cli)
     // what are the DNS interfaces?
 
     /* Run application. */
-    while (app.epoll.has_handlers() and app.running)
-    {
-        app.epoll.run();
-    }
+    app.run();
 }
 
 void register_cobs_commands(Coral::CommandLineApp &app)

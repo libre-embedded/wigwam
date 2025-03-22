@@ -4,8 +4,8 @@ namespace Wigwam
 {
 
 Serial::Serial(int fd, Epoll &_epoll)
-    : term(fd, false /* auto close */), echo(false), encoder(), decoder(),
-      epoll(_epoll), sending(false), can_stage(true), encoding(false)
+    : EpollMixin(_epoll), term(fd, false /* auto close */), encoder(),
+      decoder(), can_stage(true)
 {
     /* Configure file descriptor. */
     assert(Coral::fd_set_blocking_state(term.fd));
@@ -20,46 +20,39 @@ Serial::Serial(int fd, Epoll &_epoll)
         if (events & EPOLLIN)
         {
             char data = '\0';
-            while (read(fd, &data, 1) == 1)
+            while (not rx.full() and read(fd, &data, 1) == 1)
             {
-                rx.push(data, true /* drop */);
-
-                // should delete this as it bypasses cobs
-                if (echo)
-                {
-                    tx.push(data, true /* drop */);
-                }
+                rx.push(data);
             }
+            decoder.dispatch(rx);
         }
 
         /* Handle output. */
         if (events & EPOLLOUT)
         {
-            /* Only handle one transmit iteration. */
             uint8_t data;
-            assert(tx.pop(data));
-            assert(write(fd, &data, 1) == 1);
-            poll_encode();
+            bool keep_going = true;
+            while (not tx.empty() and keep_going)
+            {
+                data = tx.peek();
+                keep_going = write(fd, &data, 1) == 1;
+                if (keep_going)
+                {
+                    tx.pop(data);
+                    poll_encode();
+                }
+            }
             check_tx_empty(fd);
         }
 
         return true;
     }));
-    assert(epoll.add(term.fd, EPOLLIN));
+    assert(epoll_add(term.fd));
 }
 
 void Serial::set_message_callback(Decoder::MessageCallback callback)
 {
     decoder.set_message_callback(callback);
-}
-
-void Serial::check_tx_empty(int fd)
-{
-    if (tx.empty())
-    {
-        assert(epoll.mod(fd, EPOLLIN));
-        sending = false;
-    }
 }
 
 bool Serial::stage(const uint8_t *_data, std::size_t _length)
@@ -72,26 +65,11 @@ bool Serial::stage(const uint8_t *_data, std::size_t _length)
         if (result)
         {
             can_stage = false;
-            encoding = true;
             poll_encode();
         }
     }
 
     return result;
-}
-
-void Serial::poll_encode(void)
-{
-    if (encoding)
-    {
-        if (encoder.encode(tx))
-        {
-            encoding = false;
-
-            // callback interface for this?
-            can_stage = true;
-        }
-    }
 }
 
 bool Serial::set_baud(long baud)
@@ -113,19 +91,19 @@ bool Serial::set_baud(long baud)
 void Serial::service_tx_impl(TxBuffer *buf)
 {
     (void)buf;
-
-    /* Ensure epoll is configured to drain this buffer. */
     if (not sending)
     {
-        sending = true;
-        assert(epoll.mod(term.fd, EPOLLIN | EPOLLOUT));
+        assert(mod_sending(term.fd, true));
     }
 }
 
 void Serial::service_rx_impl(RxBuffer *buf)
 {
-    /* Decode messages (which will trigger decoder's register callback). */
-    decoder.dispatch(*buf);
+    (void)buf;
+    if (not receiving)
+    {
+        assert(mod_receiving(term.fd, true));
+    }
 }
 
 } // namespace Wigwam

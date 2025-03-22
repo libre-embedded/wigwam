@@ -1,9 +1,8 @@
 /* third-party */
-#include "coral/cli/Termios.h"
 #include "coral/io/FdManager.h"
 
 /* internal */
-#include "EpollManager.h"
+#include "Terminal.h"
 #include "app.h"
 
 /* linux */
@@ -33,10 +32,22 @@ class WigwamApp
     Epoll epoll;
     Coral::PrintfLogger &log;
     bool running;
-    Coral::Termios *term;
+    Terminal *term;
 
     void setup_signal_handling(void);
     void setup_stdio_terminal(void);
+
+    void run(void)
+    {
+        while (epoll.has_handlers() and running and
+               (not term or not term->quit))
+        {
+            epoll.run();
+        }
+    }
+
+  protected:
+    void input_callback(Terminal::RxBuffer *buf);
 };
 
 } // namespace Wigwam

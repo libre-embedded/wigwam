@@ -1,8 +1,9 @@
 /* internal */
+#include "Terminal.h"
 #include "WigwamApp.h"
 
 /* toolchain */
-#include <fcntl.h>
+#include <sstream>
 
 int main(int argc, const char **argv)
 {
@@ -12,16 +13,8 @@ int main(int argc, const char **argv)
 
     WigwamApp app;
     app.setup_signal_handling();
-
     app.setup_stdio_terminal();
-    if (app.term) {
-        app.term->info();
-    }
-
-    while (app.epoll.has_handlers() and app.running)
-    {
-        app.epoll.run();
-    }
+    app.run();
 
     return 0;
 }
