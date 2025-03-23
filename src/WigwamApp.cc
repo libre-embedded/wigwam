@@ -58,6 +58,19 @@ void WigwamApp::setup_stdio_terminal(
     /* Set up command-line interface. */
     cli = new Coral::CommandLineApp(register_commands, cli_input, &log);
 
+    /* Common commands. */
+    cli->add_handler(
+        "quit",
+        [this](Coral::CommandLine &input) {
+            (void)input;
+            running = false;
+            if (term)
+            {
+                term->quit = true;
+            }
+        },
+        "shut down application");
+
     /* Set up terminal. */
     int fd = fileno(stdin);
     if (not isatty(fd))
@@ -67,14 +80,6 @@ void WigwamApp::setup_stdio_terminal(
     term = new Terminal(
         fd, epoll, [this](Terminal::RxBuffer *buf) { input_callback(buf); },
         true /* echo */, true /* canonical */);
-
-    cli->add_handler(
-        "quit",
-        [this](Coral::CommandLine &app) {
-            (void)app;
-            term->quit = true;
-        },
-        "shut down application");
 }
 
 void WigwamApp::input_callback(Terminal::RxBuffer *buf)
