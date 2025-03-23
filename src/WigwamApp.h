@@ -16,7 +16,8 @@ class WigwamApp
 {
   public:
     WigwamApp()
-        : fds(), epoll(), log(get_logger()), running(true), term(nullptr)
+        : fds(), epoll(), log(get_logger()), running(true), term(nullptr),
+          cli(nullptr)
     {
     }
 
@@ -26,6 +27,10 @@ class WigwamApp
         {
             delete term;
         }
+        if (cli)
+        {
+            delete cli;
+        }
     }
 
     Coral::FdManager fds;
@@ -33,9 +38,12 @@ class WigwamApp
     Coral::PrintfLogger &log;
     bool running;
     Terminal *term;
+    Coral::CommandLineApp *cli;
+    Coral::CommandLineApp::Processor::Buffer cli_input;
 
     void setup_signal_handling(void);
-    void setup_stdio_terminal(void);
+    void setup_stdio_terminal(
+        Coral::CommandLineApp::CommandRegistration register_commands);
 
     void run(void)
     {

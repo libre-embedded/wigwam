@@ -13,7 +13,7 @@ int main(int argc, const char **argv)
 
     WigwamApp app;
     app.setup_signal_handling();
-    app.setup_stdio_terminal();
+    app.setup_stdio_terminal([](Coral::CommandLineApp &cli) { (void)cli; });
     app.run();
 
     return 0;

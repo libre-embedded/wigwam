@@ -52,15 +52,21 @@ void WigwamApp::setup_signal_handling(void)
     }));
 }
 
-void WigwamApp::setup_stdio_terminal(void)
+void WigwamApp::setup_stdio_terminal(
+    Coral::CommandLineApp::CommandRegistration register_commands)
 {
+    /* Set up command-line interface. */
+    cli = new Coral::CommandLineApp(register_commands, cli_input, &log);
+
+    /* Set up terminal. */
     int fd = fileno(stdin);
     if (not isatty(fd))
     {
         return;
     }
     term = new Terminal(
-        fd, epoll, [this](Terminal::RxBuffer *buf) { input_callback(buf); });
+        fd, epoll, [this](Terminal::RxBuffer *buf) { input_callback(buf); },
+        true /* echo */, true /* canonical */);
 }
 
 void WigwamApp::input_callback(Terminal::RxBuffer *buf)
@@ -73,26 +79,38 @@ void WigwamApp::input_callback(Terminal::RxBuffer *buf)
     {
         buf->pop(data);
 
-        switch (data)
+        if (cli)
         {
-        case 'q':
-            term->quit = true;
-            break;
-        default:
-            output << int(data);
-            if (iscntrl(data))
+            cli_input.push(data);
+        }
+        else
+        {
+            /*
+            switch (data)
             {
-                output << " <cntrl>";
+            case 'q':
+                term->quit = true;
+                break;
+            default:
+                output << int(data);
+                if (iscntrl(data))
+                {
+                    output << " <cntrl>";
+                }
+                else
+                {
+                    output << " (" << (char)data << ")";
+                }
+                output << std::endl;
             }
-            else
-            {
-                output << " (" << (char)data << ")";
-            }
-            output << std::endl;
+            */
         }
     }
 
-    term->puts(output.str());
+    if (output.tellp() > 0)
+    {
+        term->puts(output.str());
+    }
 }
 
 } // namespace Wigwam

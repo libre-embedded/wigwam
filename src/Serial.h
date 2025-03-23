@@ -1,24 +1,23 @@
 #pragma once
 
+/* toolchain */
+#include <cassert>
+
 /* third-party */
-#include "coral/buffer/FullDuplexBuffer.h"
 #include "coral/buffer/cobs/Decoder.h"
 #include "coral/buffer/cobs/Encoder.h"
 #include "coral/cli/Termios.h"
 #include "coral/cli/termios_util.h"
-#include "coral/io/file_descriptors.h"
 
 /* internal */
-#include "EpollMixin.h"
+#include "EpollBuffer.h"
 
 namespace Wigwam
 {
 
 static constexpr size_t serial_mtu = 8192;
 
-class Serial
-    : public Coral::FullDuplexBuffer<Serial, serial_mtu, serial_mtu, uint8_t>,
-      public EpollMixin
+class Serial : public EpollBuffer<serial_mtu, serial_mtu, uint8_t>
 {
   public:
     using Encoder = Coral::Cobs::MessageEncoder;
@@ -46,23 +45,12 @@ class Serial
         return can_stage;
     }
 
-    void service_tx_impl(TxBuffer *buf);
-    void service_rx_impl(RxBuffer *buf);
-
     Coral::Termios term;
 
   protected:
     Encoder encoder;
     Decoder decoder;
     bool can_stage;
-
-    inline void check_tx_empty(int _fd)
-    {
-        if (tx.empty() and sending)
-        {
-            assert(mod_sending(_fd, false));
-        }
-    }
 
     inline void poll_encode(void)
     {

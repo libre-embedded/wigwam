@@ -17,7 +17,7 @@ void cobs_entry(Coral::CommandLine &cli)
     /* Initialize application. */
     WigwamApp app;
     app.setup_signal_handling();
-    app.setup_stdio_terminal();
+    app.setup_stdio_terminal([](Coral::CommandLineApp &cli) { (void)cli; });
 
     // arg 0 - string (file path)
     const char *path = cli.at<0>(&app.log);
