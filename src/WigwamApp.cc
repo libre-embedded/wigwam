@@ -67,6 +67,14 @@ void WigwamApp::setup_stdio_terminal(
     term = new Terminal(
         fd, epoll, [this](Terminal::RxBuffer *buf) { input_callback(buf); },
         true /* echo */, true /* canonical */);
+
+    cli->add_handler(
+        "quit",
+        [this](Coral::CommandLine &app) {
+            (void)app;
+            term->quit = true;
+        },
+        "shut down application");
 }
 
 void WigwamApp::input_callback(Terminal::RxBuffer *buf)
