@@ -84,7 +84,7 @@ void WigwamApp::setup_stdio_terminal(
 
 void WigwamApp::input_callback(Terminal::RxBuffer *buf)
 {
-    uint8_t data;
+    uint8_t data = 0;
 
     std::ostringstream output;
 
