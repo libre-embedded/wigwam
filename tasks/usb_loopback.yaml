@@ -1,0 +1,47 @@
+---
+port_overrides:
+  usb0_tx: 8001
+  usb1_tx: 8002
+
+  usb0_rx: 8003
+  usb1_rx: 8004
+
+ports:
+  - {name: usb0_tx, type: udp}
+  - {name: usb1_tx, type: udp}
+  - {name: usb0_rx, type: udp}
+  - {name: usb1_rx, type: udp}
+
+clients:
+  - factory: udp_null
+    name: usb0_rx
+    kwargs:
+      local_addr: [127.0.0.1, "$usb0_rx"]
+  - factory: udp_null
+    name: usb1_rx
+    kwargs:
+      local_addr: [127.0.0.1, "$usb1_rx"]
+
+factories:
+  - {name: tasks.programs.Wigwam}
+
+tasks:
+  - name: ttyUSB0
+    factory: &factory wigwam
+    period_s: &period 0.1
+    config:
+      extra_exec_args:
+        - /dev/ttyUSB0
+        - &baud 115200
+        - "$usb0_tx"
+        - "$usb0_rx"
+
+  - name: ttyUSB1
+    factory: *factory
+    period_s: *period
+    config:
+      extra_exec_args:
+        - /dev/ttyUSB1
+        - *baud
+        - "$usb1_tx"
+        - "$usb1_rx"
