@@ -16,6 +16,8 @@ int invoke_main(Coral::CommandLineApp::CommandRegistration register_commands,
 {
     static Coral::CommandLineApp::Processor::Buffer cli_input;
 
+    logger.log("(built %s %s)\n", __DATE__, __TIME__);
+
     static const char *default_args[] = {"help"};
     const char *program = argv[0];
 

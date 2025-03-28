@@ -1,8 +1,8 @@
 <!--
     =====================================
     generator=datazen
-    version=3.2.0
-    hash=a1cdfc59ef5361f2262ca8b3a03e6488
+    version=3.2.3
+    hash=ce54a6e488b68c8a67a91575924b5cca
     =====================================
 -->
 
@@ -24,7 +24,7 @@
 
 ## Workflow
 
-Install [vmklib](https://github.com/vkottler/vmklib) such that you can
+Install [vmklib](https://github.com/libre-embedded/vmklib) such that you can
 `mk --version` (a `pip install vmklib` to your desired Python environment is
 all that's needed).
 
@@ -42,11 +42,11 @@ This should result in fully compiled code that you can now use or add to.
 ### Generating Interfaces
 
 Structs and enumerations can be defined for
-[ifgen](https://github.com/vkottler/ifgen) which can then generate C++ source
+[ifgen](https://github.com/libre-embedded/ifgen) which can then generate C++ source
 code into the project.
 
 Generating configurations based on an
-[SVD](https://github.com/vkottler/ifgen/tree/master/ifgen/data/svd) file:
+[SVD](https://github.com/libre-embedded/ifgen/tree/master/ifgen/data/svd) file:
 
 ```
 mk ifgen-svd-XMC4700

@@ -23,7 +23,7 @@ clients:
       local_addr: [127.0.0.1, "$usb1_rx"]
 
 factories:
-  - {name: tasks.programs.Wigwam}
+  - {name: apothecary.subprocess.wigwam.Wigwam}
 
 tasks:
   - name: ttyUSB0
@@ -31,6 +31,7 @@ tasks:
     period_s: &period 0.1
     config:
       extra_exec_args:
+        - cobs
         - /dev/ttyUSB0
         - &baud 115200
         - "$usb0_tx"
@@ -41,6 +42,7 @@ tasks:
     period_s: *period
     config:
       extra_exec_args:
+        - cobs
         - /dev/ttyUSB1
         - *baud
         - "$usb1_tx"

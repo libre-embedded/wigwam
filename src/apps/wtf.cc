@@ -57,21 +57,38 @@ int main(int argc, const char **argv)
     int serial_port = open("/dev/ttyUSB0", O_RDWR);
     {
         Coral::Termios term = Coral::Termios(serial_port);
-        assert(Coral::fd_set_blocking_state(term.fd));
+
+        Coral::print_verb_name_condition(
+            "fd", "set blocking",
+            ToBool(Coral::fd_set_blocking_state(term.fd)),
+            true /* show_errno */, true /* error_only */);
+
         Coral::fd_info(term.fd);
 
         speed_t speed;
-        assert(Coral::baud_to_speed(115200, speed));
-        assert(cfsetspeed(&term.current, speed) == 0);
-        assert(term.set_echo(false));
-        assert(term.set_canonical(false));
-        assert(term.setattrs());
+        Coral::print_verb_name_condition(
+            "baud", "convert", ToBool(Coral::baud_to_speed(115200, speed)),
+            true /* show_errno */, true /* error_only */);
+        Coral::print_verb_name_condition(
+            "baud", "set", cfsetspeed(&term.current, speed) == 0,
+            true /* show_errno */, true /* error_only */);
+        Coral::print_verb_name_condition(
+            "echo", "disable", ToBool(term.set_echo(false)),
+            true /* show_errno */, true /* error_only */);
+        Coral::print_verb_name_condition(
+            "canonical", "disable", ToBool(term.set_canonical(false)),
+            true /* show_errno */, true /* error_only */);
+        Coral::print_verb_name_condition(
+            "term", "set attrs", ToBool(term.setattrs()),
+            true /* show_errno */, true /* error_only */);
         term.info();
 
         const char *message = "TEST MESSAGE\r\n";
         std::cout << write(serial_port, message, strlen(message)) << std::endl;
 
-        assert(app.epoll.event_handler(term.fd, echo_handler));
+        Coral::print_verb_name_condition(
+            "handler", "add", app.epoll.event_handler(term.fd, echo_handler),
+            true /* show_errno */, true /* error_only */);
         app.epoll.add(term.fd, EPOLLIN);
 
         while (app.epoll.has_handlers() and app.running)

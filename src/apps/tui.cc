@@ -1,6 +1,6 @@
 /* internal */
-#include "Terminal.h"
 #include "WigwamApp.h"
+#include "io/Terminal.h"
 
 /* toolchain */
 #include <sstream>

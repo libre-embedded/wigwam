@@ -1,6 +1,9 @@
 ---
 default_target: groups-all
 
+params:
+  slug: wigwam
+
 includes:
   - config/includes/license.yaml
   - config/includes/funding.yaml

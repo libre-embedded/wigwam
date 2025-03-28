@@ -1,5 +1,6 @@
 /* third-party */
 #include "coral/io/file_descriptors.h"
+#include "coral/logging/macros.h"
 
 /* internal */
 #include "Terminal.h"
@@ -16,17 +17,17 @@ Terminal::Terminal(int _fd, Epoll &_epoll, InputCallback _callback, bool echo,
       quit(false), term(_fd, false /* auto close */)
 {
     /* Configure terminal. */
-    assert(term.set_echo(echo));
-    assert(term.set_canonical(canonical));
+    LogErrnoIfNot(term.set_echo(echo));
+    LogErrnoIfNot(term.set_canonical(canonical));
 
     /* Save state. */
-    assert(esc_seq(7));
+    LogErrnoIfNot(esc_seq(7));
 }
 
 Terminal::~Terminal()
 {
     /* Restore state. */
-    assert(esc_seq(8));
+    LogErrnoIfNot(esc_seq(8));
 }
 
 } // namespace Wigwam

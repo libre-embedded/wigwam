@@ -19,10 +19,10 @@ class Terminal : public EpollBuffer<terminal_mtu, terminal_mtu, uint8_t>
              bool echo = false, bool canonical = false);
     ~Terminal();
 
-    inline bool esc_seq(uint8_t value, uint8_t start = 0x1b)
+    inline Coral::Result esc_seq(uint8_t value, uint8_t start = 0x1b)
     {
         uint8_t data[2] = {start, value};
-        return tx.try_push_n(data, 2) == 2;
+        return tx.push_n(data, 2);
     }
 
     bool quit;

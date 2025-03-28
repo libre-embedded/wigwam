@@ -28,12 +28,12 @@ class Serial : public EpollBuffer<serial_mtu, serial_mtu, uint8_t>
     /* Messaging. */
     void set_message_callback(Decoder::MessageCallback callback);
 
-    bool stage(const uint8_t *_data, std::size_t _length);
-    inline bool stage(const char *message)
+    Coral::Result stage(const uint8_t *_data, std::size_t _length);
+    inline Coral::Result stage(const char *message)
     {
         return stage((const uint8_t *)message, strlen(message));
     }
-    inline bool stage(const std::string message)
+    inline Coral::Result stage(const std::string message)
     {
         return stage(message.data());
     }
