@@ -30,7 +30,7 @@ bool Serial::stage(const uint8_t *_data, std::size_t _length)
 
     if (can_stage)
     {
-        result = encoder.stage(_data, _length);
+        result = ToBool(encoder.stage(_data, _length));
         if (result)
         {
             can_stage = false;
