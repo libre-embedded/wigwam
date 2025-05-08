@@ -3,7 +3,9 @@
 /* third-party */
 #include "coral/buffer/FullDuplexBuffer.h"
 #include "coral/io/file_descriptors.h"
+#include "coral/logging/macros.h"
 
+/* internal */
 #include "EpollMixin.h"
 
 namespace Wigwam
@@ -23,9 +25,9 @@ class EpollBuffer : public EpollMixin,
         : EpollMixin(_epoll), fd(_fd), callback(_callback)
     {
         /* Configure file descriptor. */
-        assert(Coral::fd_set_blocking_state(fd));
+        LogErrnoIfNot(Coral::fd_set_blocking_state(fd));
 
-        assert(epoll.event_handler(fd, [this](int fd, uint32_t events) {
+        LogErrnoIfNot(epoll.event_handler(fd, [this](int fd, uint32_t events) {
             if (events & EPOLLIN)
             {
                 handle_rx(fd);
@@ -36,7 +38,7 @@ class EpollBuffer : public EpollMixin,
             }
             return true;
         }));
-        assert(epoll_add(fd));
+        LogErrnoIfNot(epoll_add(fd));
     }
 
     void service_tx_impl(Coral::PcBuffer<tx_depth, element_t> *buf)
@@ -44,7 +46,7 @@ class EpollBuffer : public EpollMixin,
         (void)buf;
         if (not sending)
         {
-            assert(mod_sending(fd, true));
+            mod_sending(fd, true);
         }
     }
 
@@ -53,17 +55,16 @@ class EpollBuffer : public EpollMixin,
         (void)buf;
         if (not receiving)
         {
-            assert(mod_receiving(fd, true));
+            mod_receiving(fd, true);
         }
     }
 
-    inline bool puts(const char *message)
+    inline Coral::Result puts(const char *message)
     {
-        std::size_t len = strlen(message);
-        return this->tx.try_push_n((const uint8_t *)message, len) == len;
+        return this->tx.push_n((const element_t *)message, strlen(message));
     }
 
-    inline bool puts(const std::string message)
+    inline Coral::Result puts(const std::string message)
     {
         return puts(message.data());
     }
@@ -80,7 +81,7 @@ class EpollBuffer : public EpollMixin,
          * buffer. */
         if (this->rx.full())
         {
-            assert(mod_receiving(_fd, false));
+            mod_receiving(_fd, false);
         }
 
         while (not this->rx.full() and read(_fd, &data, 1) == 1)
@@ -93,7 +94,7 @@ class EpollBuffer : public EpollMixin,
 
     inline void handle_tx(int _fd)
     {
-        uint8_t data;
+        element_t data;
         bool keep_going = true;
 
         while (not this->tx.empty() and keep_going)
@@ -108,7 +109,7 @@ class EpollBuffer : public EpollMixin,
 
         if (this->tx.empty())
         {
-            assert(mod_sending(_fd, false));
+            mod_sending(_fd, false);
         }
     }
 };

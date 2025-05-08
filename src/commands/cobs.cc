@@ -4,10 +4,11 @@
 #include "coral/cli/termios_util.h"
 
 /* internal */
-#include "Serial.h"
 #include "WigwamApp.h"
 #include "app.h"
 #include "cobs.h"
+#include "io/Serial.h"
+#include "io/net/EpollDgram.h"
 
 namespace Wigwam
 {
@@ -18,18 +19,16 @@ void cobs_entry(Coral::CommandLine &cli)
     WigwamApp app;
     app.setup_signal_handling();
 
-    // arg 0 - string (file path)
+    /* Open device and create serial interface. */
     const char *path = cli.at<0>(&app.log);
-    assert(app.fds.add_file_fd(path));
-
+    LogReturnIf(path == nullptr);
+    LogReturnIfNot(app.fds.add_file_fd(path));
     Serial serial(app.fds[path], app.epoll);
 
-    // register a callback to print received messages (echo them back?)
-
     /* Set baud rate. */
-    long baud;
-    assert(cli.as_long<1>(baud, &app.log));
-    assert(serial.term.set_baud(baud));
+    long baud = 0;
+    LogReturnIfNot(cli.as_long<1>(baud, &app.log));
+    LogReturnIfNot(serial.term.set_baud(baud));
 
     /* Set up runtime command-line interface. */
     app.setup_stdio_terminal([&serial](Coral::CommandLineApp &cli) {
@@ -74,6 +73,9 @@ void cobs_entry(Coral::CommandLine &cli)
 
             // forward over udp
         });
+
+    // EpollDgram<65536, 32> udp(app.epoll);
+    // (void)udp;
 
     // arg 2 - uint16 (udp rx)
     // start listening for messages

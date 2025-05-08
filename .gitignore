@@ -14,7 +14,5 @@ mklocal
 site.env
 dist
 third-party
-.env
-.gdbinit
-.vimrc
-toolchains
+src/generated
+src/apps/generated

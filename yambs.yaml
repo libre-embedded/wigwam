@@ -1,7 +1,7 @@
 # =====================================
 # generator=datazen
-# version=3.2.0
-# hash=172aa453d208e6853fb8e68293a2d67d
+# version=3.2.3
+# hash=9a0721942f465ed5390674c2e7dd50fb
 # =====================================
 ---
 project:
@@ -11,10 +11,10 @@ project:
   version: {major: 0, minor: 1, patch: 0}
 variants:
   clang:
-    suffix: &clang_version "-18"
+    suffix: &clang_version "-19"
 
   debug:
-    suffix: &gcc_version "-13"
+    suffix: &gcc_version "-14"
   opt:
     suffix: *gcc_version
 

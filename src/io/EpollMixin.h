@@ -32,19 +32,19 @@ class EpollMixin
         return result;
     }
 
-    inline bool epoll_add(int fd)
+    inline Coral::Result epoll_add(int fd)
     {
         return epoll.add(fd, epoll_events());
     }
 
-    inline bool epoll_mod(int fd)
+    inline Coral::Result epoll_mod(int fd)
     {
         return epoll.mod(fd, epoll_events());
     }
 
-    inline bool mod_sending(int fd, bool state)
+    inline Coral::Result mod_sending(int fd, bool state)
     {
-        bool result = true;
+        auto result = SUCCESS;
 
         if (sending != state)
         {
@@ -55,9 +55,9 @@ class EpollMixin
         return result;
     }
 
-    inline bool mod_receiving(int fd, bool state)
+    inline Coral::Result mod_receiving(int fd, bool state)
     {
-        bool result = true;
+        auto result = SUCCESS;
 
         if (receiving != state)
         {
