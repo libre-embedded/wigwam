@@ -1,5 +1,6 @@
 ---
 includes:
-  - config/python/yambs/ifgen.yaml
+  - config/python/ifgen/settings.yaml
+  - config/python/ifgen/sample.yaml
 
 namespace: [Wigwam]
