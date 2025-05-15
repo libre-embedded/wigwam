@@ -62,12 +62,7 @@ void unix_entry(Coral::CommandLine &cli)
     };
 
     decltype(receiver.struct1) struct1_instance;
-    struct1_instance.field2 = Enum1::C;
-    struct1_instance.field3 = Enum2::D;
-
     decltype(receiver.struct2) struct2_instance;
-    struct2_instance.field6 = Enum2::C;
-    struct2_instance.field7 = Enum1::D;
 
     Coral::MessageBuffer<1024, 64> buffer;
     byte_array<1024> data;
@@ -87,11 +82,14 @@ void unix_entry(Coral::CommandLine &cli)
         /* Capture structures. */
         {
             auto ctx = buffer.context();
-            ctx.point<>(&struct1_instance);
-            ctx.point<>(&struct2_instance);
+            ctx.point<decltype(struct1_instance), default_endian>(
+                &struct1_instance);
+            ctx.point<decltype(struct2_instance), default_endian>(
+                &struct2_instance);
 
             /* Custom message. */
-            buffer.write<decltype(decltype(struct1_instance)::id)>(0);
+            buffer.write<decltype(decltype(struct1_instance)::id),
+                         default_endian>(0);
             buffer.write_n((const std::byte *)message, strlen(message));
         }
 
