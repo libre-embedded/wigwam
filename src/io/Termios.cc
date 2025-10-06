@@ -4,9 +4,9 @@
 #include <cstdio>
 
 /* internal */
-#include "../io/file_descriptors.h"
-#include "../logging/macros.h"
 #include "Termios.h"
+#include "coral/io/file_descriptors.h"
+#include "coral/logging/macros.h"
 #include "termios_util.h"
 
 namespace Coral

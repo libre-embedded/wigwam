@@ -8,11 +8,9 @@
 #include <termios.h>
 
 /* toolchain */
+#include "coral/result.h"
 #include <cstdint>
 #include <iostream>
-
-/* internal */
-#include "../result.h"
 
 namespace Coral
 {

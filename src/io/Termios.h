@@ -5,13 +5,11 @@
 #pragma once
 
 /* linux */
+#include "coral/cli/CommandLine.h"
 #include <termios.h>
 
 /* toolchain */
 #include <iostream>
-
-/* internal */
-#include "CommandLine.h"
 
 namespace Coral
 {

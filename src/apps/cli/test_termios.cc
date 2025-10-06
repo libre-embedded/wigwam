@@ -3,10 +3,10 @@
 #endif
 
 /* internal */
-#include "cli/Termios.h"
-#include "cli/termios_util.h"
-#include "cli/text.h"
-#include "io/file_descriptors.h"
+#include "coral/cli/text.h"
+#include "coral/io/file_descriptors.h"
+#include "io/Termios.h"
+#include "io/termios_util.h"
 
 /* linux */
 #include <fcntl.h>
