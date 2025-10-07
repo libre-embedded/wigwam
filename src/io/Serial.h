@@ -4,10 +4,10 @@
 #include <cassert>
 
 /* third-party */
+#include "Termios.h"
 #include "coral/buffer/cobs/Decoder.h"
 #include "coral/buffer/cobs/Encoder.h"
-#include "coral/cli/Termios.h"
-#include "coral/cli/termios_util.h"
+#include "termios_util.h"
 
 /* internal */
 #include "EpollBuffer.h"

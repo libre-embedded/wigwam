@@ -1,14 +1,14 @@
 /* third-party */
 #include "coral/buffer/PcBuffer.h"
-#include "coral/cli/Termios.h"
-#include "coral/cli/termios_util.h"
 
 /* internal */
 #include "WigwamApp.h"
 #include "app.h"
 #include "cobs.h"
 #include "io/Serial.h"
+#include "io/Termios.h"
 #include "io/net/EpollDgram.h"
+#include "io/termios_util.h"
 
 namespace Wigwam
 {

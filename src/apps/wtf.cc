@@ -1,9 +1,7 @@
-/* third-party */
-#include "coral/cli/Termios.h"
-#include "coral/cli/termios_util.h"
-
 /* internal */
 #include "WigwamApp.h"
+#include "io/Termios.h"
+#include "io/termios_util.h"
 
 /* toolchain */
 #include <fcntl.h>

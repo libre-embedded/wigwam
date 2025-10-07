@@ -1,8 +1,8 @@
 #pragma once
 
 /* third-party */
+#include "Termios.h"
 #include "coral/buffer/FullDuplexBuffer.h"
-#include "coral/cli/Termios.h"
 
 /* internal */
 #include "EpollBuffer.h"

@@ -4,8 +4,8 @@
 #include <vector>
 
 /* internal */
+#include "coral/cli/text.h"
 #include "termios_util.h"
-#include "text.h"
 
 /* linux */
 #include <unistd.h>
