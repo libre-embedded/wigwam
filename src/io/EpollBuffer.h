@@ -111,7 +111,8 @@ class EpollBuffer : public EpollMixin,
             keep_going = actual > 0;
             if (actual == -1)
             {
-                // handle error
+                // print error?
+                mod_sending(_fd, false);
             }
             else
             {

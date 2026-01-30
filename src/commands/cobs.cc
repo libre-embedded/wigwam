@@ -5,6 +5,7 @@
 #include "WigwamApp.h"
 #include "app.h"
 #include "cobs.h"
+#include "generated/custom/struct_receiver.h"
 #include "io/Serial.h"
 #include "io/Termios.h"
 #include "io/net/EpollDgram.h"
@@ -30,69 +31,78 @@ void cobs_entry(Coral::CommandLine &cli)
     LogReturnIfNot(cli.as_long<1>(baud, &app.log));
     LogReturnIfNot(serial.term.set_baud(baud));
 
-    /* Set up runtime command-line interface. */
-    app.setup_stdio_terminal([&serial](Coral::CommandLineApp &cli) {
-        cli.add_handler(
-            "info",
-            [&serial](Coral::CommandLine &input) {
-                (void)input;
-                serial.term.info();
-                // print tx/rx and/or buffer stats?
-            },
-            "print tty info");
+    const char *rx_name = cli.at<2>();
+    const char *tx_name = cli.at<3>();
+    if (rx_name && tx_name)
+    {
+        /* Create connection. */
+        EpollDgram<1024, 8> conn(app.epoll, rx_name, tx_name);
 
-        cli.add_handler(
-            "hello",
-            [&serial](Coral::CommandLine &input) {
-                (void)input;
+        /* Forward all incoming unix-socket messages over serial. */
+        conn.callback = [&serial](const std::byte *data, std::size_t len) {
+            LogIfNot(serial.stage((const uint8_t *)data, len));
+        };
 
-                const char *message = "Hello, world!";
+        serial.set_message_callback(
+            [&conn](const std::array<uint8_t, serial_mtu> &data,
+                    std::size_t size) {
+                /* Forward all messages to unix socket. */
+                LogIfNot(
+                    conn.send_message((const std::byte *)data.data(), size));
+            });
 
-                // could source from arguments
+        app.run();
+    }
+    else
+    {
+        /* Set up runtime command-line interface. */
+        app.setup_stdio_terminal([&serial](Coral::CommandLineApp &cli) {
+            cli.add_handler(
+                "info",
+                [&serial](Coral::CommandLine &input) {
+                    (void)input;
+                    serial.term.info();
+                    // print tx/rx and/or buffer stats?
+                },
+                "print tty info");
 
-                serial.stage(message);
-            },
-            "send a simple message");
+            cli.add_handler(
+                "hello",
+                [&serial](Coral::CommandLine &input) {
+                    (void)input;
 
-        // handler for setting baud
+                    const char *message = "Hello, world!";
 
-        // handler for sending message
-    });
+                    // could source from arguments
 
-    serial.set_message_callback(
-        [&app](const std::array<uint8_t, serial_mtu> &data, std::size_t size) {
-            /* Should control this with some kind of debug flag. */
-            if (app.term)
-            {
-                app.term->puts("Got message: '");
-                app.term->tx.try_push_n(data.data(), size);
-                app.term->puts("'.\n");
-            }
+                    serial.stage(message);
+                },
+                "send a simple message");
 
-            /* Should check for an 'echo' option. */
+            // handler for setting baud
 
-            // forward over udp
+            // handler for sending message
         });
 
-    // EpollDgram<65536, 32> udp(app.epoll);
-    // (void)udp;
+        serial.set_message_callback(
+            [&app](const std::array<uint8_t, serial_mtu> &data,
+                   std::size_t size) {
+                if (app.term)
+                {
+                    app.term->puts("Got message: '");
+                    app.term->tx.try_push_n(data.data(), size);
+                    app.term->puts("'.\n");
+                }
+            });
 
-    // arg 2 - uint16 (udp rx)
-    // start listening for messages
-
-    // arg 3 - uint16
-    // arg 4 - string (default '127.0.0.1')
-    // what are the DNS interfaces?
-
-    /* Run application. */
-    app.run();
+        app.run();
+    }
 }
 
 void register_cobs_commands(Coral::CommandLineApp &app)
 {
     app.add_handler("cobs", cobs_entry,
-                    "<device path> <baud rate> <rx port> <tx port> [<tx host> "
-                    "(default: '127.0.0.1')]");
+                    "<device path> <baud rate> [<rx name> <tx name>]");
 }
 
 }; // namespace Wigwam
