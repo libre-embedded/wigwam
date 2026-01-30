@@ -98,20 +98,10 @@ class EpollBuffer : public EpollMixin,
 
     inline void handle_tx(int _fd)
     {
-        // element_t data;
         bool keep_going = true;
 
         while (not this->tx.empty() and keep_going)
         {
-            /*
-            data = this->tx.peek();
-            keep_going = write(_fd, &data, 1) == 1;
-            if (keep_going)
-            {
-                this->tx.pop(data);
-            }
-            */
-
             if (!tx_posix_count)
             {
                 tx_posix_count = this->tx.template try_pop_n<>(tx_posix);

@@ -4,6 +4,6 @@ includes:
 
 dependencies:
   # Can use for local development.
-  - directory: ../coral
-    as_source: true
-  # - github: {repo: coral, owner: libre-embedded}
+  # - directory: ../coral
+  #   as_source: true
+  - github: {repo: coral, owner: libre-embedded}

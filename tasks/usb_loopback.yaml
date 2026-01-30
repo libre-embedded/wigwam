@@ -32,7 +32,7 @@ tasks:
     config:
       extra_exec_args:
         - cobs
-        - /dev/ttyUSB0
+        - /dev/ttyACM0  # ttyUSB0
         - &baud 115200
         - "$usb0_tx"
         - "$usb0_rx"
@@ -43,7 +43,7 @@ tasks:
     config:
       extra_exec_args:
         - cobs
-        - /dev/ttyUSB1
+        - /dev/ttyACM1  # ttyUSB1
         - *baud
         - "$usb1_tx"
         - "$usb1_rx"
