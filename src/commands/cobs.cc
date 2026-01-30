@@ -35,6 +35,8 @@ void cobs_entry(Coral::CommandLine &cli)
     const char *tx_name = cli.at<3>();
     if (rx_name && tx_name)
     {
+        LogErrnoIfNot(serial.term.make_raw());
+
         /* Create connection. */
         EpollDgram<1024, 8> conn(app.epoll, rx_name, tx_name);
 

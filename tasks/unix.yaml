@@ -10,20 +10,20 @@ port_overrides:
 app: apothecary.subprocess.wigwam.unix.serial_loopback
 
 tasks:
-  - name: ttyACM0
+  - name: ttyACM2
     factory: &factory wigwam
     period_s: &period 0.1
     config:
       extra_exec_args:
         - cobs
-        - /dev/ttyACM0
+        - /dev/ttyACM2
         - &baud 4000000
 
-  - name: ttyACM1
+  - name: ttyACM3
     factory: *factory
     period_s: *period
     config:
       extra_exec_args:
         - cobs
-        - /dev/ttyACM1
+        - /dev/ttyACM3
         - *baud
