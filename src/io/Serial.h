@@ -46,10 +46,10 @@ class Serial : public EpollBuffer<serial_mtu, serial_mtu, uint8_t>
     }
 
     Coral::Termios term;
-
-  protected:
     Encoder encoder;
     Decoder decoder;
+
+  protected:
     bool can_stage;
 
     inline void poll_encode(void)

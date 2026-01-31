@@ -1,5 +1,6 @@
 ---
 includes_left:
-  - package://runtimepy/server.yaml
+  # - package://runtimepy/server.yaml
   # - /opt/libre-embedded/src/libre-embedded/apothecary/tasks/factories.yaml
+  - ../apothecary/apothecary/generated/custom/struct_receiver.yaml
   - unix.yaml

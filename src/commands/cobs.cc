@@ -37,21 +37,116 @@ void cobs_entry(Coral::CommandLine &cli)
     {
         LogErrnoIfNot(serial.term.make_raw());
 
+        /* Message interface. */
+        StructReceiver receiver;
+        /*
+        receiver.non_struct = [](const std::byte *data, std::size_t len) {
+            std::cout << "custom message: '";
+
+            for (std::size_t i = 0; i < len; i++)
+            {
+                std::cout << char(data[i]);
+            }
+
+            std::cout << '\'' << std::endl;
+
+            return len;
+        };
+        */
+
+        //
+        static constexpr auto buf_siz =
+            CobsEncoder::size + CobsDecoder::size + (2 * sizeof(struct_id_t));
+
         /* Create connection. */
         EpollDgram<1024, 8> conn(app.epoll, rx_name, tx_name);
 
+        Coral::MessageBuffer<buf_siz, 1> buffer;
+        byte_array<buf_siz> raw;
+
         /* Forward all incoming unix-socket messages over serial. */
-        conn.callback = [&serial](const std::byte *data, std::size_t len) {
+        conn.callback = [&conn, &serial, &receiver, &buffer,
+                         &raw](const std::byte *data, std::size_t len) {
+            /* Forward message over serial. */
             LogIfNot(serial.stage((const uint8_t *)data, len));
+
+            /* Process message internally. */
+            // receiver.handle_message<>(data, len);
+
+            /* Send encoder telemetry upstream. */
+            if (serial.encoder.stats(&receiver.cobs_encoder.buffer_bytes,
+                                     &receiver.cobs_encoder.sent_bytes,
+                                     &receiver.cobs_encoder.message_count))
+            {
+                {
+
+                    auto ctx = buffer.context();
+                    ctx.point<default_endian>(&receiver.cobs_encoder);
+                }
+                LogReturnIfNot(ToBool(buffer.get_message(raw.data(), len)));
+                LogIfNot(ToBool(conn.send_message(raw.data(), len)));
+            }
         };
 
         serial.set_message_callback(
-            [&conn](const std::array<uint8_t, serial_mtu> &data,
-                    std::size_t size) {
-                /* Forward all messages to unix socket. */
+            [&conn, &receiver, &serial, &buffer,
+             &raw](const std::array<uint8_t, serial_mtu> &data,
+                   std::size_t size) {
+                /* Forward to unix socket. */
                 LogIfNot(
                     conn.send_message((const std::byte *)data.data(), size));
+
+                /* Process message internally. */
+                // receiver.handle_message<>((const std::byte *)data.data(),
+                //                          size);
+
+                /* Send decoder telemetry upstream. */
+                if (serial.decoder.stats(&receiver.cobs_decoder.buffer_bytes,
+                                         &receiver.cobs_decoder.dropped_bytes,
+                                         &receiver.cobs_decoder.message_count))
+                {
+                    {
+                        auto ctx = buffer.context();
+                        ctx.point<default_endian>(&receiver.cobs_decoder);
+                    }
+                    LogReturnIfNot(
+                        ToBool(buffer.get_message(raw.data(), size)));
+                    LogIfNot(ToBool(conn.send_message(raw.data(), size)));
+                }
             });
+
+        /* Polled telemetry. */
+        app.app = [&serial, &receiver, &conn, &buffer, &raw](int &timeout) {
+            timeout = 100;
+
+            auto point_count = 0;
+            {
+
+                auto ctx = buffer.context();
+
+                if (serial.decoder.stats(&receiver.cobs_decoder.buffer_bytes,
+                                         &receiver.cobs_decoder.dropped_bytes,
+                                         &receiver.cobs_decoder.message_count))
+                {
+                    ctx.point<default_endian>(&receiver.cobs_decoder);
+                    point_count++;
+                }
+
+                if (serial.encoder.stats(&receiver.cobs_encoder.buffer_bytes,
+                                         &receiver.cobs_encoder.sent_bytes,
+                                         &receiver.cobs_encoder.message_count))
+                {
+                    ctx.point<default_endian>(&receiver.cobs_encoder);
+                    point_count++;
+                }
+            }
+            if (point_count)
+            {
+                std::size_t size;
+                LogReturnIfNot(ToBool(buffer.get_message(raw.data(), size)));
+                LogIfNot(ToBool(conn.send_message(raw.data(), size)));
+            }
+        };
 
         app.run();
     }
