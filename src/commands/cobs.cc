@@ -117,7 +117,7 @@ void cobs_entry(Coral::CommandLine &cli)
 
         /* Polled telemetry. */
         app.app = [&serial, &receiver, &conn, &buffer, &raw](int &timeout) {
-            timeout = 100;
+            timeout = 10;
 
             auto point_count = 0;
             {

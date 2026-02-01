@@ -1,0 +1,18 @@
+---
+includes:
+  - package://runtimepy/server.yaml
+  - ../apothecary/apothecary/generated/custom/struct_receiver.yaml
+
+factories:
+  - {name: apothecary.subprocess.wigwam.Wigwam}
+port_overrides:
+  runtimepy_http_server: 8001
+
+app: apothecary.subprocess.wigwam.unix.echo_test_driver
+
+tasks:
+  - name: ttyACM1
+    factory: wigwam
+    period_s: 0.01
+    config:
+      extra_exec_args: [cobs, /dev/ttyACM1, 4000000]
