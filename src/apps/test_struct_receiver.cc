@@ -77,10 +77,8 @@ int main()
 
     {
         auto ctx = buffer.context();
-        ctx.point<decltype(struct1_instance), std::endian::little>(
-            &struct1_instance);
-        ctx.point<decltype(struct2_instance), std::endian::little>(
-            &struct2_instance);
+        ctx.point<std::endian::little>(&struct1_instance);
+        ctx.point<std::endian::little>(&struct2_instance);
     }
     LogReturnValIfNot(ToBool(buffer.get_message(data.data(), len)), 1);
 
@@ -91,10 +89,8 @@ int main()
 
     {
         auto ctx = buffer.context();
-        ctx.point<decltype(struct1_instance), std::endian::big>(
-            &struct1_instance);
-        ctx.point<decltype(struct2_instance), std::endian::big>(
-            &struct2_instance);
+        ctx.point<std::endian::big>(&struct1_instance);
+        ctx.point<std::endian::big>(&struct2_instance);
     }
     LogReturnValIfNot(ToBool(buffer.get_message(data.data(), len)), 1);
 

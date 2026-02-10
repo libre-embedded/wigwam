@@ -82,15 +82,12 @@ void unix_entry(Coral::CommandLine &cli)
         /* Capture structures. */
         {
             auto ctx = buffer.context();
-            ctx.point<decltype(struct1_instance), default_endian>(
-                &struct1_instance);
-            ctx.point<decltype(struct2_instance), default_endian>(
-                &struct2_instance);
+            ctx.point<default_endian>(&struct1_instance);
+            ctx.point<default_endian>(&struct2_instance);
 
             /* Custom message. */
-            buffer.write<decltype(decltype(struct1_instance)::id),
-                         default_endian>(0);
-            buffer.write_n((const std::byte *)message, strlen(message));
+            ctx.custom<default_endian, struct_id_t>((const std::byte *)message,
+                                                    strlen(message));
         }
 
         /* Copy encoded message into linear buffer and send. */

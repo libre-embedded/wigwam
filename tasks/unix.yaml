@@ -7,9 +7,23 @@ factories:
 port_overrides:
   runtimepy_http_server: 8000
 
-app: apothecary.subprocess.wigwam.unix.dev
+app: apothecary.subprocess.wigwam.unix.serial_telemetry
 
 tasks:
-  - name: unix_dev
-    factory: wigwam
-    period_s: 0.1
+  - name: ttyACM0
+    factory: &factory wigwam
+    period_s: &period 0.1
+    config:
+      extra_exec_args:
+        - cobs
+        - /dev/ttyACM0
+        - &baud 4000000
+
+  - name: ttyACM1
+    factory: *factory
+    period_s: *period
+    config:
+      extra_exec_args:
+        - cobs
+        - /dev/ttyACM1
+        - *baud

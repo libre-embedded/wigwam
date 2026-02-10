@@ -7,3 +7,13 @@ dependencies:
   # - directory: ../coral
   #   as_source: true
   - github: {repo: coral, owner: libre-embedded}
+
+common_cflags:
+  # Same as yambs default.
+  - -Wall
+  - -Werror
+  - -Wextra
+  - -Wpedantic
+  - -ffunction-sections
+  # Additions below.
+  - -Wno-address-of-packed-member

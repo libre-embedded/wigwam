@@ -7,6 +7,7 @@
 
 /* internal */
 #include "EpollMixin.h"
+#include "generated/ifgen/common.h"
 
 namespace Wigwam
 {
@@ -22,7 +23,8 @@ class EpollBuffer : public EpollMixin,
         std::function<void(Coral::PcBuffer<rx_depth, element_t> *)>;
 
     EpollBuffer(int _fd, Epoll &_epoll, InputCallback _callback)
-        : EpollMixin(_epoll), fd(_fd), callback(_callback)
+        : EpollMixin(_epoll), fd(_fd), callback(_callback), tx_posix(),
+          tx_posix_count()
     {
         /* Configure file descriptor. */
         LogErrnoIfNot(Coral::fd_set_blocking_state(fd));
@@ -72,6 +74,8 @@ class EpollBuffer : public EpollMixin,
   protected:
     int fd;
     InputCallback callback;
+    std::array<uint8_t, tx_depth> tx_posix;
+    std::size_t tx_posix_count;
 
     inline void handle_rx(int _fd)
     {
@@ -94,16 +98,25 @@ class EpollBuffer : public EpollMixin,
 
     inline void handle_tx(int _fd)
     {
-        element_t data;
         bool keep_going = true;
 
         while (not this->tx.empty() and keep_going)
         {
-            data = this->tx.peek();
-            keep_going = write(_fd, &data, 1) == 1;
-            if (keep_going)
+            if (!tx_posix_count)
             {
-                this->tx.pop(data);
+                tx_posix_count = this->tx.template try_pop_n<>(tx_posix);
+            }
+
+            auto actual = write(_fd, tx_posix.data(), tx_posix_count);
+            keep_going = actual > 0;
+            if (actual == -1)
+            {
+                LogErrno;
+                mod_sending(_fd, false);
+            }
+            else
+            {
+                tx_posix_count -= actual;
             }
         }
 
