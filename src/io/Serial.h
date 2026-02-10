@@ -21,7 +21,7 @@ class Serial : public EpollBuffer<serial_mtu, serial_mtu, uint8_t>
 {
   public:
     using Encoder = Coral::Cobs::MessageEncoder;
-    using Decoder = Coral::Cobs::MessageDecoder<serial_mtu>;
+    using Decoder = Coral::Cobs::MessageDecoder<serial_mtu, uint8_t>;
 
     Serial(int fd, Epoll &_epoll);
 
