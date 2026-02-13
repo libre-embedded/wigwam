@@ -15,4 +15,4 @@ tasks:
     factory: wigwam
     period_s: 0.01
     config:
-      extra_exec_args: [cobs, /dev/ttyACM1, 4000000]
+      extra_exec_args: [cobs, /dev/ttyACM2, 4000000]

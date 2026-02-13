@@ -8,7 +8,8 @@ factories:
 port_overrides:
   runtimepy_http_server: 8000
 
-app: apothecary.subprocess.wigwam.unix.echo_test_echoer
+# echo_test_echoer
+app: apothecary.subprocess.wigwam.unix.echo_test_driver
 
 tasks:
   - name: ttyACM0
