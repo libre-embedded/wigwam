@@ -9,6 +9,7 @@
 
 #include "../structs/CobsDecoder.h"
 #include "../structs/CobsEncoder.h"
+#include "../structs/McuDecoder.h"
 #include "../structs/Struct1.h"
 #include "../structs/Struct2.h"
 #include "../structs/Struct3.h"
@@ -39,6 +40,9 @@ struct StructReceiver
 
     CobsEncoder cobs_encoder;
     struct_handler<decltype(cobs_encoder)> cobs_encoder_handler = nullptr;
+
+    McuDecoder mcu_decoder;
+    struct_handler<decltype(mcu_decoder)> mcu_decoder_handler = nullptr;
 
     non_struct_handler non_struct = nullptr;
 
@@ -175,6 +179,24 @@ struct StructReceiver
                 }
                 data += decltype(cobs_encoder)::size;
                 len -= decltype(cobs_encoder)::size;
+            }
+            else
+            {
+                drop_message(len);
+            }
+            break;
+        case decltype(mcu_decoder)::id:
+            if (len >= decltype(mcu_decoder)::size)
+            {
+                if (mcu_decoder_handler)
+                {
+                    mcu_decoder.decode<endianness>(
+                        reinterpret_cast<const decltype(mcu_decoder) *>(data)
+                            ->raw_ro());
+                    mcu_decoder_handler(mcu_decoder);
+                }
+                data += decltype(mcu_decoder)::size;
+                len -= decltype(mcu_decoder)::size;
             }
             else
             {
