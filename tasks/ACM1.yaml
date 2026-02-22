@@ -11,8 +11,18 @@ port_overrides:
 app: apothecary.subprocess.wigwam.unix.echo_test_driver
 
 tasks:
-  - name: ttyACM1
+  - name: &env ttyACM1
     factory: wigwam
     period_s: 0.01
     config:
-      extra_exec_args: [cobs, /dev/ttyACM2, 4000000]
+      extra_exec_args: [cobs, /dev/ttyACM1, 2000000]
+      markdown: |
+        # COBS UART
+
+      buttons:
+        - key: *env
+          text: Bootloader
+          # icon: play
+          # variant: success
+          payload:
+            cli: [bootloader]
