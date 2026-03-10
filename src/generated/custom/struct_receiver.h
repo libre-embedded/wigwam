@@ -101,7 +101,8 @@ struct StructReceiver
                 if (struct1_handler)
                 {
                     struct1.decode<endianness>(
-                        reinterpret_cast<const decltype(struct1) *>(data)->raw_ro());
+                        reinterpret_cast<const decltype(struct1) *>(data)
+                            ->raw_ro());
                     struct1_handler(struct1);
                 }
                 data += decltype(struct1)::size;
@@ -118,7 +119,8 @@ struct StructReceiver
                 if (struct2_handler)
                 {
                     struct2.decode<endianness>(
-                        reinterpret_cast<const decltype(struct2) *>(data)->raw_ro());
+                        reinterpret_cast<const decltype(struct2) *>(data)
+                            ->raw_ro());
                     struct2_handler(struct2);
                 }
                 data += decltype(struct2)::size;
@@ -135,7 +137,8 @@ struct StructReceiver
                 if (struct3_handler)
                 {
                     struct3.decode<endianness>(
-                        reinterpret_cast<const decltype(struct3) *>(data)->raw_ro());
+                        reinterpret_cast<const decltype(struct3) *>(data)
+                            ->raw_ro());
                     struct3_handler(struct3);
                 }
                 data += decltype(struct3)::size;
@@ -152,7 +155,8 @@ struct StructReceiver
                 if (cobs_decoder_handler)
                 {
                     cobs_decoder.decode<endianness>(
-                        reinterpret_cast<const decltype(cobs_decoder) *>(data)->raw_ro());
+                        reinterpret_cast<const decltype(cobs_decoder) *>(data)
+                            ->raw_ro());
                     cobs_decoder_handler(cobs_decoder);
                 }
                 data += decltype(cobs_decoder)::size;
@@ -169,7 +173,8 @@ struct StructReceiver
                 if (cobs_encoder_handler)
                 {
                     cobs_encoder.decode<endianness>(
-                        reinterpret_cast<const decltype(cobs_encoder) *>(data)->raw_ro());
+                        reinterpret_cast<const decltype(cobs_encoder) *>(data)
+                            ->raw_ro());
                     cobs_encoder_handler(cobs_encoder);
                 }
                 data += decltype(cobs_encoder)::size;
@@ -186,7 +191,8 @@ struct StructReceiver
                 if (mcu_decoder_handler)
                 {
                     mcu_decoder.decode<endianness>(
-                        reinterpret_cast<const decltype(mcu_decoder) *>(data)->raw_ro());
+                        reinterpret_cast<const decltype(mcu_decoder) *>(data)
+                            ->raw_ro());
                     mcu_decoder_handler(mcu_decoder);
                 }
                 data += decltype(mcu_decoder)::size;

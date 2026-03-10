@@ -15,8 +15,9 @@ namespace Wigwam
 struct [[gnu::packed]] CobsDecoder
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 4;    /*!< CobsDecoder's identifier. */
-    static constexpr std::size_t size = 10; /*!< CobsDecoder's size in bytes. */
+    static constexpr struct_id_t id = 4; /*!< CobsDecoder's identifier. */
+    static constexpr std::size_t size =
+        10; /*!< CobsDecoder's size in bytes. */
 
     /* Fields. */
     uint32_t buffer_bytes;
@@ -115,18 +116,6 @@ struct [[gnu::packed]] CobsDecoder
 
 static_assert(sizeof(CobsDecoder) == CobsDecoder::size);
 static_assert(ifgen_struct<CobsDecoder>);
-
-/* Stream interfaces. */
-inline byte_istream &operator>>(byte_istream &stream, CobsDecoder &instance)
-{
-    stream.read(instance.raw()->data(), CobsDecoder::size);
-    return stream;
-}
-inline byte_ostream &operator<<(byte_ostream &stream, const CobsDecoder &instance)
-{
-    stream.write(instance.raw_ro()->data(), CobsDecoder::size);
-    return stream;
-}
 
 }; // namespace Wigwam
 

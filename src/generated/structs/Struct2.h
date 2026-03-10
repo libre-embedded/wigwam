@@ -119,18 +119,6 @@ struct [[gnu::packed]] Struct2
 static_assert(sizeof(Struct2) == Struct2::size);
 static_assert(ifgen_struct<Struct2>);
 
-/* Stream interfaces. */
-inline byte_istream &operator>>(byte_istream &stream, Struct2 &instance)
-{
-    stream.read(instance.raw()->data(), Struct2::size);
-    return stream;
-}
-inline byte_ostream &operator<<(byte_ostream &stream, const Struct2 &instance)
-{
-    stream.write(instance.raw_ro()->data(), Struct2::size);
-    return stream;
-}
-
 }; // namespace Wigwam
 
 #endif

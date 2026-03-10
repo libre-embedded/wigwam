@@ -373,7 +373,8 @@ struct [[gnu::packed]] Struct1
     /**
      * Get all of field1's bit fields.
      */
-    inline void get_field1(bool &b0, bool &b1, bool &b2, bool &b3, bool &b4, bool &b5, bool &b6, bool &b7)
+    inline void get_field1(bool &b0, bool &b1, bool &b2, bool &b3, bool &b4,
+                           bool &b5, bool &b6, bool &b7)
     {
         uint8_t curr = field1;
 
@@ -390,7 +391,8 @@ struct [[gnu::packed]] Struct1
     /**
      * Set all of field1's bit fields.
      */
-    inline void set_field1(bool b0, bool b1, bool b2, bool b3, bool b4, bool b5, bool b6, bool b7)
+    inline void set_field1(bool b0, bool b1, bool b2, bool b3, bool b4,
+                           bool b5, bool b6, bool b7)
     {
         uint8_t curr = field1;
 
@@ -417,18 +419,6 @@ struct [[gnu::packed]] Struct1
 
 static_assert(sizeof(Struct1) == Struct1::size);
 static_assert(ifgen_struct<Struct1>);
-
-/* Stream interfaces. */
-inline byte_istream &operator>>(byte_istream &stream, Struct1 &instance)
-{
-    stream.read(instance.raw()->data(), Struct1::size);
-    return stream;
-}
-inline byte_ostream &operator<<(byte_ostream &stream, const Struct1 &instance)
-{
-    stream.write(instance.raw_ro()->data(), Struct1::size);
-    return stream;
-}
 
 }; // namespace Wigwam
 

@@ -116,18 +116,6 @@ struct [[gnu::packed]] McuDecoder
 static_assert(sizeof(McuDecoder) == McuDecoder::size);
 static_assert(ifgen_struct<McuDecoder>);
 
-/* Stream interfaces. */
-inline byte_istream &operator>>(byte_istream &stream, McuDecoder &instance)
-{
-    stream.read(instance.raw()->data(), McuDecoder::size);
-    return stream;
-}
-inline byte_ostream &operator<<(byte_ostream &stream, const McuDecoder &instance)
-{
-    stream.write(instance.raw_ro()->data(), McuDecoder::size);
-    return stream;
-}
-
 }; // namespace Wigwam
 
 #endif

@@ -28,9 +28,11 @@ struct [[gnu::packed]] Struct3
     static constexpr std::size_t field10_length = 3;
     Struct2 field10[field10_length];
     static constexpr std::size_t field11_length = 3;
-    Enum1 field11[field11_length] = {Enum1_default, Enum1_default, Enum1_default};
+    Enum1 field11[field11_length] = {Enum1_default, Enum1_default,
+                                     Enum1_default};
     static constexpr std::size_t field12_length = 3;
-    Enum2 field12[field12_length] = {Enum2_default, Enum2_default, Enum2_default};
+    Enum2 field12[field12_length] = {Enum2_default, Enum2_default,
+                                     Enum2_default};
 
     /* Methods. */
     using Buffer = byte_array<size>;
@@ -133,18 +135,6 @@ struct [[gnu::packed]] Struct3
 
 static_assert(sizeof(Struct3) == Struct3::size);
 static_assert(ifgen_struct<Struct3>);
-
-/* Stream interfaces. */
-inline byte_istream &operator>>(byte_istream &stream, Struct3 &instance)
-{
-    stream.read(instance.raw()->data(), Struct3::size);
-    return stream;
-}
-inline byte_ostream &operator<<(byte_ostream &stream, const Struct3 &instance)
-{
-    stream.write(instance.raw_ro()->data(), Struct3::size);
-    return stream;
-}
 
 }; // namespace Wigwam
 
