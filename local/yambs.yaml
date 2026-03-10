@@ -2,6 +2,12 @@
 includes:
   - ../config/python/yambs/cflag_groups.yaml
 
+ldflag_groups:
+  debug: &libs [-lasound]
+  opt: *libs
+  clang: *libs
+  clang-opt: *libs
+
 dependencies:
   # Can use for local development.
   # - directory: ../coral
