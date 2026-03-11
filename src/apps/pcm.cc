@@ -19,12 +19,11 @@ static const char *device = "hw:2,0"; /* playback device */
 static constexpr snd_pcm_format_t format =
     SND_PCM_FORMAT_S16_LE;                  /* sample format */
 static constexpr unsigned int channels = 2; /* count of channels */
+static constexpr unsigned int rate = 48000; /* stream rate */
 
-static unsigned int rate = 48000;         /* stream rate */
 static unsigned int buffer_time = 500000; /* ring buffer length in us */
 static unsigned int period_time = 100000; /* period time in us */
 static double freq = 440;                 /* sinusoidal wave frequency in Hz */
-static int verbose = 0;                   /* verbose flag */
 static int resample = 0;                  /* enable alsa-lib resampling */
 static int period_event = 0; /* produce poll event after each period */
 
@@ -44,11 +43,6 @@ static void generate_sine(const snd_pcm_channel_area_t *areas,
     int format_bits = snd_pcm_format_width(format);
     unsigned int maxval = (1 << (format_bits - 1)) - 1;
     int bps = format_bits / 8; /* bytes per sample */
-    int phys_bps = snd_pcm_format_physical_width(format) / 8;
-    int big_endian = snd_pcm_format_big_endian(format) == 1;
-    int to_unsigned = snd_pcm_format_unsigned(format) == 1;
-    int is_float = (format == SND_PCM_FORMAT_FLOAT_LE ||
-                    format == SND_PCM_FORMAT_FLOAT_BE);
 
     /* verify and prepare the contents of areas */
     for (chn = 0; chn < channels; chn++)
@@ -70,42 +64,29 @@ static void generate_sine(const snd_pcm_channel_area_t *areas,
         steps[chn] = areas[chn].step / 8;
         samples[chn] += offset * steps[chn];
     }
+
     /* fill the channel areas */
     while (count-- > 0)
     {
-        union {
-            float f;
-            int i;
-        } fval;
         int res, i;
-        if (is_float)
-        {
-            fval.f = sin(phase);
-            res = fval.i;
-        }
-        else
-            res = sin(phase) * maxval;
-        if (to_unsigned)
-            res ^= 1U << (format_bits - 1);
+        res = sin(phase) * maxval;
+
         for (chn = 0; chn < channels; chn++)
         {
-            /* Generate data in native endian format */
-            if (big_endian)
+            for (i = 0; i < bps; i++)
             {
-                for (i = 0; i < bps; i++)
-                    *(samples[chn] + phys_bps - 1 - i) = (res >> i * 8) & 0xff;
-            }
-            else
-            {
-                for (i = 0; i < bps; i++)
-                    *(samples[chn] + i) = (res >> i * 8) & 0xff;
+                *(samples[chn] + i) = (res >> i * 8) & 0xff;
             }
             samples[chn] += steps[chn];
         }
+
         phase += step;
         if (phase >= max_phase)
+        {
             phase -= max_phase;
+        }
     }
+
     *_phase = phase;
 }
 
@@ -259,6 +240,7 @@ static int set_swparams(snd_pcm_t *handle, snd_pcm_sw_params_t *swparams)
             return err;
         }
     }
+
     /* write the parameters to the playback device */
     err = snd_pcm_sw_params(handle, swparams);
     if (err < 0)
@@ -267,6 +249,7 @@ static int set_swparams(snd_pcm_t *handle, snd_pcm_sw_params_t *swparams)
                snd_strerror(err));
         return err;
     }
+
     return 0;
 }
 
@@ -276,8 +259,8 @@ static int set_swparams(snd_pcm_t *handle, snd_pcm_sw_params_t *swparams)
 
 static int xrun_recovery(snd_pcm_t *handle, int err)
 {
-    if (verbose)
-        printf("stream recovery\n");
+    printf("stream recovery\n");
+
     if (err == -EPIPE)
     { /* under-run */
         err = snd_pcm_prepare(handle);
@@ -495,12 +478,9 @@ static void help(void)
     int k;
     printf("Usage: pcm [OPTION]... [FILE]...\n"
            "-h,--help  help\n"
-           "-D,--device    playback device\n"
-           "-r,--rate  stream rate in Hz\n"
            "-f,--frequency sine wave frequency in Hz\n"
            "-b,--buffer    ring buffer size in us\n"
            "-p,--period    period size in us\n"
-           "-v,--verbose   show the PCM setup parameters\n"
            "-n,--noresample  do not resample\n"
            "-e,--pevent    enable poll event after each period\n"
            "\n");
@@ -521,10 +501,8 @@ static void help(void)
 int main(int argc, char *argv[])
 {
     struct option long_option[] = {
-        {"help", 0, NULL, 'h'},       {"device", 1, NULL, 'D'},
-        {"rate", 1, NULL, 'r'},       {"frequency", 1, NULL, 'f'},
+        {"help", 0, NULL, 'h'},       {"frequency", 1, NULL, 'f'},
         {"buffer", 1, NULL, 'b'},     {"period", 1, NULL, 'p'},
-        {"method", 1, NULL, 'm'},     {"verbose", 1, NULL, 'v'},
         {"noresample", 1, NULL, 'n'}, {"pevent", 1, NULL, 'e'},
         {NULL, 0, NULL, 0},
     };
@@ -552,14 +530,6 @@ int main(int argc, char *argv[])
         case 'h':
             morehelp++;
             break;
-        case 'D':
-            device = strdup(optarg);
-            break;
-        case 'r':
-            rate = atoi(optarg);
-            rate = rate < 4000 ? 4000 : rate;
-            rate = rate > 196000 ? 196000 : rate;
-            break;
         case 'f':
             freq = atoi(optarg);
             freq = freq < 50 ? 50 : freq;
@@ -574,16 +544,6 @@ int main(int argc, char *argv[])
             period_time = atoi(optarg);
             period_time = period_time < 1000 ? 1000 : period_time;
             period_time = period_time > 1000000 ? 1000000 : period_time;
-            break;
-        case 'm':
-            for (method = 0; transfer_methods[method].name; method++)
-                if (!strcasecmp(transfer_methods[method].name, optarg))
-                    break;
-            if (transfer_methods[method].name == NULL)
-                method = 0;
-            break;
-        case 'v':
-            verbose = 1;
             break;
         case 'n':
             resample = 0;
@@ -631,8 +591,7 @@ int main(int argc, char *argv[])
         exit(EXIT_FAILURE);
     }
 
-    if (verbose > 0)
-        snd_pcm_dump(handle, output);
+    snd_pcm_dump(handle, output);
 
     samples = (short int *)malloc(
         (period_size * channels * snd_pcm_format_physical_width(format)) / 8);
@@ -658,7 +617,9 @@ int main(int argc, char *argv[])
 
     err = transfer_methods[method].transfer_loop(handle, samples, areas);
     if (err < 0)
+    {
         printf("Transfer failed: %s\n", snd_strerror(err));
+    }
 
     free(areas);
     free(samples);
