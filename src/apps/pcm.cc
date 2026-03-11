@@ -25,7 +25,6 @@ static unsigned int buffer_time = 500000; /* ring buffer length in us */
 static unsigned int period_time = 100000; /* period time in us */
 static double freq = 440;                 /* sinusoidal wave frequency in Hz */
 static int resample = 0;                  /* enable alsa-lib resampling */
-static int period_event = 0; /* produce poll event after each period */
 
 static snd_pcm_sframes_t buffer_size;
 static snd_pcm_sframes_t period_size;
@@ -222,23 +221,12 @@ static int set_swparams(snd_pcm_t *handle, snd_pcm_sw_params_t *swparams)
     /* allow the transfer when at least period_size samples can be processed */
     /* or disable this mechanism when period event is enabled (aka interrupt
      * like style processing) */
-    err = snd_pcm_sw_params_set_avail_min(
-        handle, swparams, period_event ? buffer_size : period_size);
+    err = snd_pcm_sw_params_set_avail_min(handle, swparams, period_size);
     if (err < 0)
     {
         printf("Unable to set avail min for playback: %s\n",
                snd_strerror(err));
         return err;
-    }
-    /* enable period events when requested */
-    if (period_event)
-    {
-        err = snd_pcm_sw_params_set_period_event(handle, swparams, 1);
-        if (err < 0)
-        {
-            printf("Unable to set period event: %s\n", snd_strerror(err));
-            return err;
-        }
     }
 
     /* write the parameters to the playback device */
@@ -402,27 +390,29 @@ static int async_direct_loop(snd_pcm_t *handle,
     struct async_private_data data;
     snd_async_handler_t *ahandler;
     const snd_pcm_channel_area_t *my_areas;
-    snd_pcm_uframes_t offset, frames, size;
+    snd_pcm_uframes_t offset, frames;
     snd_pcm_sframes_t commitres;
-    int err;
 
     data.samples =
         NULL; /* we do not require the global sample area for direct write */
     data.areas =
         NULL; /* we do not require the global areas for direct write */
     data.phase = 0;
-    err = snd_async_add_pcm_handler(&ahandler, handle, async_direct_callback,
-                                    &data);
+
+    auto err = snd_async_add_pcm_handler(&ahandler, handle,
+                                         async_direct_callback, &data);
     if (err < 0)
     {
         printf("Unable to register async handler\n");
         exit(EXIT_FAILURE);
     }
 
-    size = period_size;
-    while (size > 0)
+    /* fill entire buffer to start */
+    auto avail = snd_pcm_avail_update(handle);
+    // assert >= 0 ?
+    while (avail > 0)
     {
-        frames = size;
+        frames = period_size;
         err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
         if (err < 0)
         {
@@ -443,7 +433,7 @@ static int async_direct_loop(snd_pcm_t *handle,
                 exit(EXIT_FAILURE);
             }
         }
-        size -= frames;
+        avail -= frames;
     }
 
     err = snd_pcm_start(handle);
@@ -503,8 +493,7 @@ int main(int argc, char *argv[])
     struct option long_option[] = {
         {"help", 0, NULL, 'h'},       {"frequency", 1, NULL, 'f'},
         {"buffer", 1, NULL, 'b'},     {"period", 1, NULL, 'p'},
-        {"noresample", 1, NULL, 'n'}, {"pevent", 1, NULL, 'e'},
-        {NULL, 0, NULL, 0},
+        {"noresample", 1, NULL, 'n'}, {NULL, 0, NULL, 0},
     };
     snd_pcm_t *handle;
     int err, morehelp;
@@ -547,9 +536,6 @@ int main(int argc, char *argv[])
             break;
         case 'n':
             resample = 0;
-            break;
-        case 'e':
-            period_event = 1;
             break;
         }
     }
