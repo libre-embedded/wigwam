@@ -415,7 +415,7 @@ static int async_direct_loop(snd_pcm_t *handle,
     if (err < 0)
     {
         CORAL_LOGGER.log("Unable to register async handler\n");
-        exit(EXIT_FAILURE);
+        return err;
     }
 
     /* fill entire buffer to start */
@@ -431,7 +431,7 @@ static int async_direct_loop(snd_pcm_t *handle,
             {
                 CORAL_LOGGER.log("MMAP begin avail error: %s\n",
                                  snd_strerror(err));
-                exit(EXIT_FAILURE);
+                return err;
             }
         }
         generate_sine(my_areas, offset, frames, &data.phase);
@@ -442,7 +442,7 @@ static int async_direct_loop(snd_pcm_t *handle,
                                      commitres >= 0 ? -EPIPE : commitres)) < 0)
             {
                 CORAL_LOGGER.log("MMAP commit error: %s\n", snd_strerror(err));
-                exit(EXIT_FAILURE);
+                return err;
             }
         }
         avail -= frames;
@@ -452,7 +452,7 @@ static int async_direct_loop(snd_pcm_t *handle,
     if (err < 0)
     {
         CORAL_LOGGER.log("Start error: %s\n", snd_strerror(err));
-        exit(EXIT_FAILURE);
+        return err;
     }
 
     return 0;
@@ -498,8 +498,9 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[])
 
     snd_pcm_dump(handle, output);
 
-    signed short *samples = (short int *)malloc(
-        (period_size * channels * snd_pcm_format_physical_width(format)) / 8);
+    auto phys_width = snd_pcm_format_physical_width(format);
+    signed short *samples =
+        (short int *)malloc((period_size * channels * phys_width) / 8);
     LogReturnValIfNot(samples, EXIT_FAILURE);
 
     snd_pcm_channel_area_t *areas = (snd_pcm_channel_area_t *)calloc(
@@ -508,15 +509,11 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[])
     for (unsigned int chn = 0; chn < channels; chn++)
     {
         areas[chn].addr = samples;
-        areas[chn].first = chn * snd_pcm_format_physical_width(format);
-        areas[chn].step = channels * snd_pcm_format_physical_width(format);
+        areas[chn].first = chn * phys_width;
+        areas[chn].step = channels * phys_width;
     }
 
-    err = async_direct_loop(handle, samples, areas);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Transfer failed: %s\n", snd_strerror(err));
-    }
+    LogReturnValIf(async_direct_loop(handle, samples, areas), EXIT_FAILURE);
 
     /* because all other work is done in the signal handler,
        suspend the process */
@@ -526,7 +523,6 @@ int main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[])
         sleep(1);
     }
 
-    // put these in atexit?
     free(areas);
     free(samples);
     snd_pcm_close(handle);
