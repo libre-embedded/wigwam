@@ -35,26 +35,20 @@ extern "C"
     }
 #endif
 
-static const char *device = "hw:2,0"; /* playback device */
 static constexpr snd_pcm_format_t format =
     SND_PCM_FORMAT_S16_LE;                  /* sample format */
 static constexpr unsigned int channels = 2; /* count of channels */
 static constexpr unsigned int rate = 48000; /* stream rate */
 
-static unsigned int buffer_time = 500000; /* ring buffer length in us */
-static unsigned int period_time = 100000; /* period time in us */
-static double freq = 440;                 /* sinusoidal wave frequency in Hz */
-
 static snd_pcm_sframes_t buffer_size;
 static snd_pcm_sframes_t period_size;
-static snd_output_t *output = NULL;
 
 static void generate_sine(const snd_pcm_channel_area_t *areas,
                           snd_pcm_uframes_t offset, int count, double *_phase)
 {
     static double max_phase = 2. * M_PI;
     double phase = *_phase;
-    double step = max_phase * freq / (double)rate;
+    double step = max_phase * 440 / (double)rate;
     unsigned char *samples[channels];
     int steps[channels];
     unsigned int chn;
@@ -138,6 +132,7 @@ static int set_hwparams(snd_pcm_t *handle, snd_pcm_hw_params_t *params,
     LogReturnValIfNot(rrate == rate, -EINVAL);
 
     /* set the buffer time */
+    unsigned int buffer_time = 500000; /* ring buffer length in us */
     err = snd_pcm_hw_params_set_buffer_time_near(handle, params, &buffer_time,
                                                  &dir);
     SndErr(err);
@@ -147,6 +142,7 @@ static int set_hwparams(snd_pcm_t *handle, snd_pcm_hw_params_t *params,
     buffer_size = size;
 
     /* set the period time */
+    unsigned int period_time = 100000; /* period time in us */
     err = snd_pcm_hw_params_set_period_time_near(handle, params, &period_time,
                                                  &dir);
     SndErr(err);
@@ -363,14 +359,12 @@ static int async_direct_loop(snd_pcm_t *handle,
 
 int main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[])
 {
+    snd_output_t *output = NULL;
     auto err = snd_output_stdio_attach(&output, stdout, 0);
     SndErr(err);
 
-    CORAL_LOGGER.log("Stream parameters are %uHz, %s, %u channels\n", rate,
-                     snd_pcm_format_name(format), channels);
-
     snd_pcm_t *handle;
-    err = snd_pcm_open(&handle, device, SND_PCM_STREAM_PLAYBACK, 0);
+    err = snd_pcm_open(&handle, "hw:2,0", SND_PCM_STREAM_PLAYBACK, 0);
     SndErr(err);
 
     snd_pcm_hw_params_t *hwparams;
