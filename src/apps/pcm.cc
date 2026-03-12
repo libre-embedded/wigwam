@@ -15,6 +15,26 @@ extern "C"
 #define ESTRPIPE ESPIPE
 #endif
 
+#ifndef SndErr
+#define SndErr(err)                                                           \
+    if (err < 0)                                                              \
+    {                                                                         \
+        CORAL_LOGGER.log("%s:%d %s\n", __FILE__, __LINE__,                    \
+                         snd_strerror(err));                                  \
+        return err;                                                           \
+    }
+#endif
+
+#ifndef SndExit
+#define SndExit(err)                                                          \
+    if (err < 0)                                                              \
+    {                                                                         \
+        CORAL_LOGGER.log("%s:%d %s\n", __FILE__, __LINE__,                    \
+                         snd_strerror(err));                                  \
+        std::exit(EXIT_FAILURE);                                              \
+    }
+#endif
+
 static const char *device = "hw:2,0"; /* playback device */
 static constexpr snd_pcm_format_t format =
     SND_PCM_FORMAT_S16_LE;                  /* sample format */
@@ -45,20 +65,15 @@ static void generate_sine(const snd_pcm_channel_area_t *areas,
     /* verify and prepare the contents of areas */
     for (chn = 0; chn < channels; chn++)
     {
-        if ((areas[chn].first % 8) != 0)
-        {
-            CORAL_LOGGER.log("areas[%u].first == %u, aborting...\n", chn,
-                             areas[chn].first);
-            exit(EXIT_FAILURE);
-        }
+        auto modulo = areas[chn].first % 8;
+        LogExitIf(modulo, EXIT_FAILURE);
+
         samples[chn] = /*(signed short *)*/ (
             ((unsigned char *)areas[chn].addr) + (areas[chn].first / 8));
-        if ((areas[chn].step % 16) != 0)
-        {
-            CORAL_LOGGER.log("areas[%u].step == %u, aborting...\n", chn,
-                             areas[chn].step);
-            exit(EXIT_FAILURE);
-        }
+
+        modulo = areas[chn].step % 16;
+        LogExitIf(modulo, EXIT_FAILURE);
+
         steps[chn] = areas[chn].step / 8;
         samples[chn] += offset * steps[chn];
     }
@@ -97,104 +112,53 @@ static int set_hwparams(snd_pcm_t *handle, snd_pcm_hw_params_t *params,
 
     /* choose all parameters */
     err = snd_pcm_hw_params_any(handle, params);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log(
-            "Broken configuration for playback: no configurations "
-            "available: %s\n",
-            snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
+
     /* set hardware resampling */
     err = snd_pcm_hw_params_set_rate_resample(handle, params, 0);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Resampling setup failed for playback: %s\n",
-                         snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
+
     /* set the interleaved read/write format */
     err = snd_pcm_hw_params_set_access(handle, params, access);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Access type not available for playback: %s\n",
-                         snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
+
     /* set the sample format */
     err = snd_pcm_hw_params_set_format(handle, params, format);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Sample format not available for playback: %s\n",
-                         snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
+
     /* set the count of channels */
     err = snd_pcm_hw_params_set_channels(handle, params, channels);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log(
-            "Channels count (%u) not available for playbacks: %s\n", channels,
-            snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
+
     /* set the stream rate */
     rrate = rate;
     err = snd_pcm_hw_params_set_rate_near(handle, params, &rrate, 0);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Rate %uHz not available for playback: %s\n", rate,
-                         snd_strerror(err));
-        return err;
-    }
-    if (rrate != rate)
-    {
-        CORAL_LOGGER.log("Rate doesn't match (requested %uHz, get %iHz)\n",
-                         rate, err);
-        return -EINVAL;
-    }
+    SndErr(err);
+
+    LogReturnValIfNot(rrate == rate, -EINVAL);
+
     /* set the buffer time */
     err = snd_pcm_hw_params_set_buffer_time_near(handle, params, &buffer_time,
                                                  &dir);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Unable to set buffer time %u for playback: %s\n",
-                         buffer_time, snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
+
     err = snd_pcm_hw_params_get_buffer_size(params, &size);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Unable to get buffer size for playback: %s\n",
-                         snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
     buffer_size = size;
+
     /* set the period time */
     err = snd_pcm_hw_params_set_period_time_near(handle, params, &period_time,
                                                  &dir);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Unable to set period time %u for playback: %s\n",
-                         period_time, snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
+
     err = snd_pcm_hw_params_get_period_size(params, &size, &dir);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Unable to get period size for playback: %s\n",
-                         snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
     period_size = size;
+
     /* write the parameters to device */
     err = snd_pcm_hw_params(handle, params);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Unable to set hw params for playback: %s\n",
-                         snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
+
     return 0;
 }
 
@@ -204,43 +168,23 @@ static int set_swparams(snd_pcm_t *handle, snd_pcm_sw_params_t *swparams)
 
     /* get the current swparams */
     err = snd_pcm_sw_params_current(handle, swparams);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log(
-            "Unable to determine current swparams for playback: %s\n",
-            snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
+
     /* start the transfer when the buffer is almost full: */
     /* (buffer_size / avail_min) * avail_min */
     err = snd_pcm_sw_params_set_start_threshold(
         handle, swparams, (buffer_size / period_size) * period_size);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log(
-            "Unable to set start threshold mode for playback: %s\n",
-            snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
+
     /* allow the transfer when at least period_size samples can be processed */
     /* or disable this mechanism when period event is enabled (aka interrupt
      * like style processing) */
     err = snd_pcm_sw_params_set_avail_min(handle, swparams, period_size);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Unable to set avail min for playback: %s\n",
-                         snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
 
     /* write the parameters to the playback device */
     err = snd_pcm_sw_params(handle, swparams);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Unable to set sw params for playback: %s\n",
-                         snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
 
     return 0;
 }
@@ -309,37 +253,24 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
     while (1)
     {
         state = snd_pcm_state(handle);
+
         if (state == SND_PCM_STATE_XRUN)
         {
             err = xrun_recovery(handle, -EPIPE);
-            if (err < 0)
-            {
-                CORAL_LOGGER.log("XRUN recovery failed: %s\n",
-                                 snd_strerror(err));
-                exit(EXIT_FAILURE);
-            }
+            SndExit(err);
             first = 1;
         }
         else if (state == SND_PCM_STATE_SUSPENDED)
         {
             err = xrun_recovery(handle, -ESTRPIPE);
-            if (err < 0)
-            {
-                CORAL_LOGGER.log("SUSPEND recovery failed: %s\n",
-                                 snd_strerror(err));
-                exit(EXIT_FAILURE);
-            }
+            SndExit(err);
         }
+
         avail = snd_pcm_avail_update(handle);
         if (avail < 0)
         {
             err = xrun_recovery(handle, avail);
-            if (err < 0)
-            {
-                CORAL_LOGGER.log("avail update failed: %s\n",
-                                 snd_strerror(err));
-                exit(EXIT_FAILURE);
-            }
+            SndExit(err);
             first = 1;
             continue;
         }
@@ -349,11 +280,7 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
             {
                 first = 0;
                 err = snd_pcm_start(handle);
-                if (err < 0)
-                {
-                    CORAL_LOGGER.log("Start error: %s\n", snd_strerror(err));
-                    exit(EXIT_FAILURE);
-                }
+                SndExit(err);
             }
             else
             {
@@ -368,25 +295,17 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
             err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
             if (err < 0)
             {
-                if ((err = xrun_recovery(handle, err)) < 0)
-                {
-                    CORAL_LOGGER.log("MMAP begin avail error: %s\n",
-                                     snd_strerror(err));
-                    exit(EXIT_FAILURE);
-                }
+                err = xrun_recovery(handle, err);
+                SndExit(err);
                 first = 1;
             }
             generate_sine(my_areas, offset, frames, &data->phase);
             commitres = snd_pcm_mmap_commit(handle, offset, frames);
             if (commitres < 0 || (snd_pcm_uframes_t)commitres != frames)
             {
-                if ((err = xrun_recovery(
-                         handle, commitres >= 0 ? -EPIPE : commitres)) < 0)
-                {
-                    CORAL_LOGGER.log("MMAP commit error: %s\n",
-                                     snd_strerror(err));
-                    exit(EXIT_FAILURE);
-                }
+                err =
+                    xrun_recovery(handle, commitres >= 0 ? -EPIPE : commitres);
+                SndExit(err);
                 first = 1;
             }
             size -= frames;
@@ -412,48 +331,32 @@ static int async_direct_loop(snd_pcm_t *handle,
 
     auto err = snd_async_add_pcm_handler(&ahandler, handle,
                                          async_direct_callback, &data);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Unable to register async handler\n");
-        return err;
-    }
+    SndErr(err);
 
     /* fill entire buffer to start */
     auto avail = snd_pcm_avail_update(handle);
-    // assert >= 0 ?
+    SndErr(avail);
     while (avail > 0)
     {
         frames = period_size;
         err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
         if (err < 0)
         {
-            if ((err = xrun_recovery(handle, err)) < 0)
-            {
-                CORAL_LOGGER.log("MMAP begin avail error: %s\n",
-                                 snd_strerror(err));
-                return err;
-            }
+            err = xrun_recovery(handle, err);
+            SndErr(err);
         }
         generate_sine(my_areas, offset, frames, &data.phase);
         commitres = snd_pcm_mmap_commit(handle, offset, frames);
         if (commitres < 0 || (snd_pcm_uframes_t)commitres != frames)
         {
-            if ((err = xrun_recovery(handle,
-                                     commitres >= 0 ? -EPIPE : commitres)) < 0)
-            {
-                CORAL_LOGGER.log("MMAP commit error: %s\n", snd_strerror(err));
-                return err;
-            }
+            err = xrun_recovery(handle, commitres >= 0 ? -EPIPE : commitres);
+            SndErr(err);
         }
         avail -= frames;
     }
 
     err = snd_pcm_start(handle);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Start error: %s\n", snd_strerror(err));
-        return err;
-    }
+    SndErr(err);
 
     return 0;
 }
@@ -461,40 +364,24 @@ static int async_direct_loop(snd_pcm_t *handle,
 int main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[])
 {
     auto err = snd_output_stdio_attach(&output, stdout, 0);
-    if (err < 0)
-    {
-        CORAL_LOGGER.log("Output failed: %s\n", snd_strerror(err));
-        return EXIT_FAILURE;
-    }
+    SndErr(err);
 
     CORAL_LOGGER.log("Stream parameters are %uHz, %s, %u channels\n", rate,
                      snd_pcm_format_name(format), channels);
 
     snd_pcm_t *handle;
-    if ((err = snd_pcm_open(&handle, device, SND_PCM_STREAM_PLAYBACK, 0)) < 0)
-    {
-        CORAL_LOGGER.log("Playback open error: %s\n", snd_strerror(err));
-        return EXIT_FAILURE;
-    }
+    err = snd_pcm_open(&handle, device, SND_PCM_STREAM_PLAYBACK, 0);
+    SndErr(err);
 
     snd_pcm_hw_params_t *hwparams;
     snd_pcm_hw_params_alloca(&hwparams);
-    if ((err = set_hwparams(handle, hwparams,
-                            SND_PCM_ACCESS_MMAP_INTERLEAVED)) < 0)
-    {
-        CORAL_LOGGER.log("Setting of hwparams failed: %s\n",
-                         snd_strerror(err));
-        return EXIT_FAILURE;
-    }
+    err = set_hwparams(handle, hwparams, SND_PCM_ACCESS_MMAP_INTERLEAVED);
+    SndErr(err);
 
     snd_pcm_sw_params_t *swparams;
     snd_pcm_sw_params_alloca(&swparams);
-    if ((err = set_swparams(handle, swparams)) < 0)
-    {
-        CORAL_LOGGER.log("Setting of swparams failed: %s\n",
-                         snd_strerror(err));
-        return EXIT_FAILURE;
-    }
+    err = set_swparams(handle, swparams);
+    SndErr(err);
 
     snd_pcm_dump(handle, output);
 
