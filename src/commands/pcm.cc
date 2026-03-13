@@ -10,14 +10,13 @@ extern "C"
 #define ESTRPIPE ESPIPE
 #endif
 
-static constexpr auto max_phase = 2.0 * std::numbers::pi;
+static constexpr auto max_phase = std::numbers::pi * 2;
 
 template <auto sample_rate = Wigwam::default_sample_rate,
-          auto format = Wigwam::default_format,
           auto channels = Wigwam::default_channels>
-static void generate_sine(const snd_pcm_channel_area_t *areas,
-                          snd_pcm_uframes_t offset, int count, double *_phase,
-                          double frequency = 440.0)
+static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
+                                snd_pcm_uframes_t offset, int count,
+                                double *_phase, double frequency = 440.0)
 {
     /* verify and prepare the contents of areas */
     unsigned char *samples[channels];
@@ -40,21 +39,15 @@ static void generate_sine(const snd_pcm_channel_area_t *areas,
 
     /* fill the channel areas */
     double phase = *_phase;
-    double step = max_phase * frequency / (double)sample_rate;
-    auto format_bits = snd_pcm_format_width(format);
-    auto bps = format_bits / 8; /* bytes per sample */
-    unsigned int maxval = (1 << (format_bits - 1)) - 1;
+    double step = max_phase * frequency / sample_rate;
     while (count-- > 0)
     {
-        int res, i;
-        res = sin(phase) * maxval;
+        int16_t res = sin(phase) * std::numeric_limits<int16_t>::max();
+        // put point in message to python
 
         for (chn = 0; chn < channels; chn++)
         {
-            for (i = 0; i < bps; i++)
-            {
-                *(samples[chn] + i) = (res >> i * 8) & 0xff;
-            }
+            *((int16_t *)samples[chn]) = res;
             samples[chn] += steps[chn];
         }
 
@@ -99,9 +92,38 @@ static int xrun_recovery(snd_pcm_t *handle, int err)
 
 struct async_private_data
 {
-    snd_pcm_sframes_t period_size;
     double phase = 0.0;
 };
+
+inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
+{
+    const snd_pcm_channel_area_t *my_areas;
+    snd_pcm_sframes_t commitres;
+    snd_pcm_uframes_t offset, frames;
+
+    auto avail = snd_pcm_avail_update(handle);
+    SndErr(avail);
+    while (avail)
+    {
+        frames = avail;
+        auto err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
+        if (err < 0)
+        {
+            err = xrun_recovery(handle, err);
+            SndErr(err);
+        }
+        generate_sine_int16<>(my_areas, offset, frames, &priv->phase);
+        commitres = snd_pcm_mmap_commit(handle, offset, frames);
+        if (commitres < 0 or (snd_pcm_uframes_t) commitres != frames)
+        {
+            err = xrun_recovery(handle, commitres >= 0 ? -EPIPE : commitres);
+            SndErr(err);
+        }
+        avail -= frames;
+    }
+
+    return 0;
+}
 
 static void async_direct_callback(snd_async_handler_t *ahandler)
 {
@@ -109,73 +131,22 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
     struct async_private_data *data =
         (struct async_private_data *)snd_async_handler_get_callback_private(
             ahandler);
-    const snd_pcm_channel_area_t *my_areas;
-    snd_pcm_uframes_t offset, frames, size;
-    snd_pcm_sframes_t avail, commitres;
-    snd_pcm_state_t state;
-    int first = 0, err;
+    int err;
 
-    while (1)
+    switch (snd_pcm_state(handle))
     {
-        state = snd_pcm_state(handle);
-
-        if (state == SND_PCM_STATE_XRUN)
-        {
-            err = xrun_recovery(handle, -EPIPE);
-            SndExit(err);
-            first = 1;
-        }
-        else if (state == SND_PCM_STATE_SUSPENDED)
-        {
-            err = xrun_recovery(handle, -ESTRPIPE);
-            SndExit(err);
-        }
-
-        avail = snd_pcm_avail_update(handle);
-        if (avail < 0)
-        {
-            err = xrun_recovery(handle, avail);
-            SndExit(err);
-            first = 1;
-            continue;
-        }
-        if (avail < data->period_size)
-        {
-            if (first)
-            {
-                first = 0;
-                err = snd_pcm_start(handle);
-                SndExit(err);
-            }
-            else
-            {
-                break;
-            }
-            continue;
-        }
-        size = data->period_size;
-        while (size > 0)
-        {
-            frames = size;
-            err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
-            if (err < 0)
-            {
-                err = xrun_recovery(handle, err);
-                SndExit(err);
-                first = 1;
-            }
-            generate_sine<>(my_areas, offset, frames, &data->phase);
-            commitres = snd_pcm_mmap_commit(handle, offset, frames);
-            if (commitres < 0 || (snd_pcm_uframes_t)commitres != frames)
-            {
-                err =
-                    xrun_recovery(handle, commitres >= 0 ? -EPIPE : commitres);
-                SndExit(err);
-                first = 1;
-            }
-            size -= frames;
-        }
+    case SND_PCM_STATE_XRUN:
+        err = xrun_recovery(handle, -EPIPE);
+        SndExit(err);
+        break;
+    case SND_PCM_STATE_SUSPENDED:
+        err = xrun_recovery(handle, -ESTRPIPE);
+        SndExit(err);
+    default:
+        break;
     }
+
+    LogExitIf(handle_pcm(handle, data), 0);
 }
 
 namespace Wigwam
@@ -197,10 +168,11 @@ void pcm_entry(Coral::CommandLine &cli)
 
     struct async_private_data data;
     snd_pcm_sframes_t buffer_size;
-    err = Wigwam::set_hwparams<>(handle, data.period_size, buffer_size);
+    snd_pcm_sframes_t period_size;
+    err = Wigwam::set_hwparams<>(handle, period_size, buffer_size);
     SndErrRet(err);
 
-    err = Wigwam::set_swparams(handle, data.period_size, buffer_size);
+    err = Wigwam::set_swparams(handle, period_size, buffer_size);
     SndErrRet(err);
 
     snd_pcm_dump(handle, output);
@@ -217,30 +189,7 @@ void pcm_entry(Coral::CommandLine &cli)
         /* unix socket impl */
     }
 
-    /* fill entire buffer to start */
-    auto avail = snd_pcm_avail_update(handle);
-    SndErrRet(avail);
-    const snd_pcm_channel_area_t *my_areas;
-    snd_pcm_sframes_t commitres;
-    snd_pcm_uframes_t offset, frames;
-    while (avail)
-    {
-        frames = avail; // period_size
-        err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
-        if (err < 0)
-        {
-            err = xrun_recovery(handle, err);
-            SndErrRet(err);
-        }
-        generate_sine<>(my_areas, offset, frames, &data.phase);
-        commitres = snd_pcm_mmap_commit(handle, offset, frames);
-        if (commitres < 0 or (snd_pcm_uframes_t) commitres != frames)
-        {
-            err = xrun_recovery(handle, commitres >= 0 ? -EPIPE : commitres);
-            SndErrRet(err);
-        }
-        avail -= frames;
-    }
+    LogReturnIf(handle_pcm(handle, &data));
 
     err = snd_pcm_start(handle);
     SndErrRet(err);
