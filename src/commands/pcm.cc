@@ -92,17 +92,39 @@ static int xrun_recovery(snd_pcm_t *handle, int err)
 
 struct async_private_data
 {
+    snd_pcm_status_t *status;
     double phase = 0.0;
 };
 
 inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
 {
     const snd_pcm_channel_area_t *my_areas;
-    snd_pcm_sframes_t commitres;
+    snd_pcm_sframes_t commitres, avail, delayp;
     snd_pcm_uframes_t offset, frames;
 
-    auto avail = snd_pcm_avail_update(handle);
-    SndErr(avail);
+    auto err = snd_pcm_avail_delay(handle, &avail, &delayp);
+    SndErr(err);
+
+    err = snd_pcm_status(handle, priv->status);
+    SndErr(err);
+
+    snd_htimestamp_t tstamp;
+    snd_pcm_status_get_htstamp(priv->status, &tstamp);
+    /*
+    printf("%lu %ld.%09ld seconds\n", delayp, (long)tstamp.tv_sec,
+           tstamp.tv_nsec);
+           */
+
+    (void)tstamp.tv_sec;
+    (void)tstamp.tv_nsec;
+    (void)delayp;
+
+    // message to Python:
+    // uint32_t tv_sec  - sizeof(time_t) = 8 bytes
+    // uint32_t tv_nsec
+    // int32_t delayp
+    // int16_t[] l/r samples...
+
     while (avail)
     {
         frames = avail;
@@ -186,6 +208,8 @@ void pcm_entry(Coral::CommandLine &cli)
         /* unix socket impl */
     }
 
+    snd_pcm_status_malloc(&data.status);
+
     LogReturnIf(handle_pcm(handle, &data));
 
     err = snd_pcm_start(handle);
@@ -193,6 +217,7 @@ void pcm_entry(Coral::CommandLine &cli)
 
     app.run();
 
+    snd_pcm_status_free(data.status);
     snd_pcm_close(handle);
 }
 

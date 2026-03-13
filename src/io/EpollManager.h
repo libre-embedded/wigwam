@@ -5,6 +5,7 @@
 #pragma once
 
 /* linux */
+#include <signal.h>
 #include <sys/epoll.h>
 
 /* toolchain */
@@ -31,6 +32,10 @@ template <int max_events = 64> class EpollManager
     {
         valid = epoll_fd != -1;
         LogErrnoIfNot(epoll_fd);
+
+        sigemptyset(&new_mask);
+        sigaddset(&new_mask, SIGIO);
+        sigaddset(&new_mask, SIGINT);
     }
 
     ~EpollManager()
@@ -82,6 +87,8 @@ template <int max_events = 64> class EpollManager
         }
         else
         {
+            LogErrnoIf(sigprocmask(SIG_BLOCK, &new_mask, &old_mask) < 0);
+
             for (int i = 0; i < result; i++)
             {
                 epoll_event &event = events[i];
@@ -95,6 +102,8 @@ template <int max_events = 64> class EpollManager
                     }
                 }
             }
+
+            LogErrnoIf(sigprocmask(SIG_SETMASK, &old_mask, nullptr) < 0);
         }
 
         return result;
@@ -106,6 +115,7 @@ template <int max_events = 64> class EpollManager
     bool valid;
     std::array<epoll_event, max_events> events;
     std::map<int, EventCallback> handlers;
+    sigset_t new_mask, old_mask;
 
     enum operation : int
     {

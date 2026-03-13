@@ -19,6 +19,10 @@ int set_swparams(snd_pcm_t *handle, snd_pcm_sframes_t period_size,
         handle, swparams, (buffer_size / period_size) * period_size);
     SndErr(err);
 
+    err = snd_pcm_sw_params_set_tstamp_mode(handle, swparams,
+                                            SND_PCM_TSTAMP_ENABLE);
+    SndErr(err);
+
     /* allow the transfer when at least period_size samples can be processed */
     /* or disable this mechanism when period event is enabled (aka interrupt
      * like style processing) */
