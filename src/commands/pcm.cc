@@ -1,14 +1,14 @@
-extern "C"
-{
-#include <math.h>
-}
-#include "WigwamApp.h"
 #include "io/pcm.h"
+#include "WigwamApp.h"
 #include "pcm.h"
+#include <cmath>
 
 #ifndef ESTRPIPE
 #define ESTRPIPE ESPIPE
 #endif
+
+namespace Wigwam
+{
 
 static constexpr auto max_phase = std::numbers::pi * 2;
 
@@ -42,7 +42,7 @@ static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
     double step = max_phase * frequency / sample_rate;
     while (count-- > 0)
     {
-        int16_t res = sin(phase) * std::numeric_limits<int16_t>::max();
+        int16_t res = std::sin(phase) * std::numeric_limits<int16_t>::max();
         // put point in message to python
 
         for (chn = 0; chn < channels; chn++)
@@ -148,9 +148,6 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
 
     LogExitIf(handle_pcm(handle, data), 0);
 }
-
-namespace Wigwam
-{
 
 void pcm_entry(Coral::CommandLine &cli)
 {
