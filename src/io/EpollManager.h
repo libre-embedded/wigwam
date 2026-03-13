@@ -74,7 +74,11 @@ template <int max_events = 64> class EpollManager
 
         if (result == -1)
         {
-            perror(__FILE__);
+            /* Signal handlers interrupting is expected. */
+            if (errno != EINTR)
+            {
+                LogErrno;
+            }
         }
         else
         {
