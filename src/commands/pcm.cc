@@ -178,45 +178,6 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
     }
 }
 
-static int async_direct_loop(snd_pcm_t *handle,
-                             struct async_private_data *priv_data)
-{
-    snd_async_handler_t *ahandler;
-    auto err = snd_async_add_pcm_handler(&ahandler, handle,
-                                         async_direct_callback, priv_data);
-    SndErr(err);
-
-    /* fill entire buffer to start */
-    auto avail = snd_pcm_avail_update(handle);
-    SndErr(avail);
-    const snd_pcm_channel_area_t *my_areas;
-    snd_pcm_sframes_t commitres;
-    snd_pcm_uframes_t offset, frames;
-    while (avail)
-    {
-        frames = avail; // period_size
-        err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
-        if (err < 0)
-        {
-            err = xrun_recovery(handle, err);
-            SndErr(err);
-        }
-        generate_sine<>(my_areas, offset, frames, &priv_data->phase);
-        commitres = snd_pcm_mmap_commit(handle, offset, frames);
-        if (commitres < 0 or (snd_pcm_uframes_t) commitres != frames)
-        {
-            err = xrun_recovery(handle, commitres >= 0 ? -EPIPE : commitres);
-            SndErr(err);
-        }
-        avail -= frames;
-    }
-
-    err = snd_pcm_start(handle);
-    SndErr(err);
-
-    return 0;
-}
-
 namespace Wigwam
 {
 
@@ -244,16 +205,45 @@ void pcm_entry(Coral::CommandLine &cli)
 
     snd_pcm_dump(handle, output);
 
+    snd_async_handler_t *ahandler;
+    err = snd_async_add_pcm_handler(&ahandler, handle, async_direct_callback,
+                                    &data);
+    SndErrRet(err);
+
     const char *rx_name = cli.at<0>();
     const char *tx_name = cli.at<1>();
     if (rx_name and tx_name)
     {
         /* unix socket impl */
     }
-    else
+
+    /* fill entire buffer to start */
+    auto avail = snd_pcm_avail_update(handle);
+    SndErrRet(avail);
+    const snd_pcm_channel_area_t *my_areas;
+    snd_pcm_sframes_t commitres;
+    snd_pcm_uframes_t offset, frames;
+    while (avail)
     {
-        LogReturnIf(async_direct_loop(handle, &data));
+        frames = avail; // period_size
+        err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
+        if (err < 0)
+        {
+            err = xrun_recovery(handle, err);
+            SndErrRet(err);
+        }
+        generate_sine<>(my_areas, offset, frames, &data.phase);
+        commitres = snd_pcm_mmap_commit(handle, offset, frames);
+        if (commitres < 0 or (snd_pcm_uframes_t) commitres != frames)
+        {
+            err = xrun_recovery(handle, commitres >= 0 ? -EPIPE : commitres);
+            SndErrRet(err);
+        }
+        avail -= frames;
     }
+
+    err = snd_pcm_start(handle);
+    SndErrRet(err);
 
     app.run();
 
