@@ -19,10 +19,10 @@ static bool signal_handler(int fd, uint32_t events)
     while (read(fd, &signal, sizeof(signalfd_siginfo)) ==
            sizeof(signalfd_siginfo))
     {
-        std::cout << "READ SIGNAL INFO" << std::endl;
+        // std::cout << "READ SIGNAL INFO" << std::endl;
     }
 
-    std::cout << "received signal" << std::endl;
+    // std::cout << "received signal" << std::endl;
 
     return true;
 }
