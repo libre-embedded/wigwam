@@ -110,46 +110,47 @@ inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
     auto err = snd_pcm_avail_delay(handle, &avail, &delayp);
     SndErr(err);
 
-    err = snd_pcm_status(handle, priv->status);
-    SndErr(err);
-
-    snd_htimestamp_t tstamp;
-    snd_pcm_status_get_htstamp(priv->status, &tstamp);
-    /*
-    printf("%lu %ld.%09ld seconds\n", delayp, (long)tstamp.tv_sec,
-           tstamp.tv_nsec);
-           */
-
-    (void)tstamp.tv_sec;
-    (void)tstamp.tv_nsec;
-    (void)delayp;
-
-    // message to Python:
-    // uint32_t tv_sec  - sizeof(time_t) = 8 bytes
-    // uint32_t tv_nsec
-    // int32_t delayp
-    // int16_t[] l/r samples...
-    if (priv->conn)
+    frames = avail;
+    err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
+    if (err < 0)
     {
+        err = xrun_recovery(handle, err);
+        SndErr(err);
     }
 
-    while (avail)
+    if (priv->conn)
     {
-        frames = avail;
-        auto err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
-        if (err < 0)
-        {
-            err = xrun_recovery(handle, err);
-            SndErr(err);
-        }
+        err = snd_pcm_status(handle, priv->status);
+        SndErr(err);
+
+        snd_htimestamp_t tstamp;
+        snd_pcm_status_get_htstamp(priv->status, &tstamp);
+
+        CORAL_LOGGER.log("%lu %ld.%09ld\n", delayp, (long)tstamp.tv_sec,
+                         tstamp.tv_nsec);
+
+        (void)tstamp.tv_sec;
+        (void)tstamp.tv_nsec;
+        (void)delayp;
+
+        // message to Python:
+        // uint32_t tv_sec  - sizeof(time_t) = 8 bytes
+        // uint32_t tv_nsec
+        // int32_t delayp
+        // int16_t[] l/r samples...
+
         generate_sine_int16<>(my_areas, offset, frames, &priv->phase);
-        commitres = snd_pcm_mmap_commit(handle, offset, frames);
-        if (commitres < 0 or (snd_pcm_uframes_t) commitres != frames)
-        {
-            err = xrun_recovery(handle, commitres >= 0 ? -EPIPE : commitres);
-            SndErr(err);
-        }
-        avail -= frames;
+    }
+    else
+    {
+        generate_sine_int16<>(my_areas, offset, frames, &priv->phase);
+    }
+
+    commitres = snd_pcm_mmap_commit(handle, offset, frames);
+    if (commitres < 0 or (snd_pcm_uframes_t) commitres != frames)
+    {
+        err = xrun_recovery(handle, commitres >= 0 ? -EPIPE : commitres);
+        SndErr(err);
     }
 
     return 0;
@@ -210,6 +211,8 @@ void pcm_entry(Coral::CommandLine &cli)
     const char *tx_name = cli.at<1>();
     if (rx_name and tx_name)
     {
+        CORAL_LOGGER.flush = true;
+
         /* Message interface. */
         StructReceiver receiver;
 

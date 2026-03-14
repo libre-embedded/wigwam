@@ -38,6 +38,8 @@ int invoke_main(Coral::CommandLineApp::CommandRegistration register_commands,
     Coral::CommandLineApp app(register_commands, cli_input, &logger);
     app.process(argv, argc);
     logger.log("(%s) Nominal application exit.\n", program);
+    fflush(stdout);
+    fflush(stderr);
     return 0;
 }
 
