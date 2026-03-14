@@ -50,8 +50,8 @@ template <auto sample_rate = default_sample_rate, auto format = default_format,
           auto channels = default_channels>
 int set_hwparams(snd_pcm_t *handle, snd_pcm_sframes_t &period_size,
                  snd_pcm_sframes_t &buffer_size,
-                 unsigned int buffer_time = 500000,
-                 unsigned int period_time = 100000)
+                 unsigned int buffer_time = 8000,
+                 unsigned int period_time = 4000)
 {
     snd_pcm_hw_params_t *params;
     snd_pcm_hw_params_alloca(&params);
