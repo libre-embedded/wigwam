@@ -1,5 +1,7 @@
 #include "io/pcm.h"
 #include "WigwamApp.h"
+#include "generated/custom/struct_receiver.h"
+#include "io/net/EpollDgram.h"
 #include "pcm.h"
 #include <cmath>
 
@@ -11,6 +13,8 @@ namespace Wigwam
 {
 
 static constexpr auto max_phase = std::numbers::pi * 2;
+
+using PcmEpollDgram = EpollDgram<262144, 2>;
 
 template <auto sample_rate = Wigwam::default_sample_rate,
           auto channels = Wigwam::default_channels>
@@ -93,6 +97,7 @@ static int xrun_recovery(snd_pcm_t *handle, int err)
 struct async_private_data
 {
     snd_pcm_status_t *status;
+    PcmEpollDgram *conn = nullptr;
     double phase = 0.0;
 };
 
@@ -124,6 +129,9 @@ inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
     // uint32_t tv_nsec
     // int32_t delayp
     // int16_t[] l/r samples...
+    if (priv->conn)
+    {
+    }
 
     while (avail)
     {
@@ -177,12 +185,9 @@ void pcm_entry(Coral::CommandLine &cli)
     WigwamApp app;
     app.setup_signal_handling();
 
-    snd_output_t *output = NULL;
-    auto err = snd_output_stdio_attach(&output, stdout, 0);
-    SndErrRet(err);
-
     snd_pcm_t *handle;
-    err = snd_pcm_open(&handle, "hw:2,0", SND_PCM_STREAM_PLAYBACK, 0);
+    // move to command-line argument
+    auto err = snd_pcm_open(&handle, "hw:2,0", SND_PCM_STREAM_PLAYBACK, 0);
     SndErrRet(err);
 
     struct async_private_data data;
@@ -194,28 +199,46 @@ void pcm_entry(Coral::CommandLine &cli)
     err = Wigwam::set_swparams(handle, period_size, buffer_size);
     SndErrRet(err);
 
-    snd_pcm_dump(handle, output);
-
     snd_async_handler_t *ahandler;
     err = snd_async_add_pcm_handler(&ahandler, handle, async_direct_callback,
                                     &data);
     SndErrRet(err);
 
+    snd_pcm_status_malloc(&data.status);
+
     const char *rx_name = cli.at<0>();
     const char *tx_name = cli.at<1>();
     if (rx_name and tx_name)
     {
-        /* unix socket impl */
+        /* Message interface. */
+        StructReceiver receiver;
+
+        PcmEpollDgram conn(app.epoll, rx_name, tx_name);
+        conn.callback = [&receiver](const std::byte *data, std::size_t len) {
+            receiver.handle_message<>(data, len);
+        };
+
+        data.conn = &conn;
+
+        // custom message handler
+
+        LogReturnIf(handle_pcm(handle, &data));
+        err = snd_pcm_start(handle);
+        SndErrRet(err);
+        app.run();
     }
+    else
+    {
+        snd_output_t *output = NULL;
+        err = snd_output_stdio_attach(&output, stdout, 0);
+        SndErrRet(err);
+        snd_pcm_dump(handle, output);
 
-    snd_pcm_status_malloc(&data.status);
-
-    LogReturnIf(handle_pcm(handle, &data));
-
-    err = snd_pcm_start(handle);
-    SndErrRet(err);
-
-    app.run();
+        LogReturnIf(handle_pcm(handle, &data));
+        err = snd_pcm_start(handle);
+        SndErrRet(err);
+        app.run();
+    }
 
     snd_pcm_status_free(data.status);
     snd_pcm_close(handle);
