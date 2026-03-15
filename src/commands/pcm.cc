@@ -103,14 +103,13 @@ static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
 
 static int xrun_recovery(snd_pcm_t *handle, int err)
 {
-    CORAL_LOGGER.log("Stream recovery: %d %s.\n", err, snd_strerror(err));
-
     switch (err)
     {
     case -EPIPE:
         err = snd_pcm_prepare(handle);
         SndErr(err);
         break;
+
     case -ESTRPIPE:
         while ((err = snd_pcm_resume(handle)) == -EAGAIN)
             sleep(1); /* wait until the suspend flag is released */
@@ -121,6 +120,7 @@ static int xrun_recovery(snd_pcm_t *handle, int err)
             SndErr(err);
         }
         break;
+
     default:
         break;
     }
@@ -141,13 +141,6 @@ inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
 
     err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
     SndErr(err);
-    /*
-    if (err < 0)
-    {
-        err = xrun_recovery(handle, err);
-        SndErr(err);
-    }
-    */
 
     if (priv->conn)
     {
@@ -208,6 +201,7 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
     int err;
 
     auto state = snd_pcm_state(handle);
+    bool restart = false;
     switch (state)
     {
     case SND_PCM_STATE_PREPARED:
@@ -216,25 +210,34 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
         err = snd_pcm_start(handle);
         SndErrRet(err);
         break;
+
     case SND_PCM_STATE_RUNNING:
         break;
+
     case SND_PCM_STATE_XRUN:
-        CORAL_LOGGER.log("xrun (%d)\n", state);
-        // err = snd_pcm_recover(handle, -EPIPE, 0);
         err = xrun_recovery(handle, -EPIPE);
         SndExit(err);
+        restart = true;
         break;
+
     case SND_PCM_STATE_SUSPENDED:
         CORAL_LOGGER.log("suspend (%d)\n", state);
         err = xrun_recovery(handle, -ESTRPIPE);
         SndExit(err);
         break;
+
     default:
         CORAL_LOGGER.log("%d\n", state);
         break;
     }
 
     LogExitIf(handle_pcm(handle, data), 0);
+
+    if (restart)
+    {
+        err = snd_pcm_start(handle);
+        SndErrRet(err);
+    }
 }
 
 template <ifgen_struct T>
@@ -283,6 +286,26 @@ void pcm_entry(Coral::CommandLine &cli)
     StructReceiver receiver;
     data.pcm_control = &receiver.pcm_control;
     data.pcm_control->frequency = 440.0;
+
+    receiver.non_struct = [](const std::byte *data, std::size_t len) {
+        std::cout << "custom message: '";
+        for (std::size_t i = 0; i < len; i++)
+        {
+            std::cout << char(data[i]);
+        }
+        std::cout << '\'' << std::endl;
+
+        sigset_t mask, old_mask;
+        sigemptyset(&mask);
+        sigaddset(&mask, SIGIO);
+        LogErrnoIf(sigprocmask(SIG_BLOCK, &mask, &old_mask) < 0);
+
+        sleep(1);
+
+        LogErrnoIf(sigprocmask(SIG_SETMASK, &old_mask, nullptr) < 0);
+
+        return len;
+    };
 
     const char *rx_name = cli.at<0>();
     const char *tx_name = cli.at<1>();
