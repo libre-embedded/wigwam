@@ -14,13 +14,24 @@ namespace Wigwam
 
 static constexpr auto max_phase = std::numbers::pi * 2;
 
-using PcmEpollDgram = EpollDgram<262144, 2>;
+static constexpr std::size_t PcmMtu = 8192;
+using PcmEpollDgram = EpollDgram<PcmMtu, 8>;
+
+struct async_private_data
+{
+    Coral::MessageBuffer<PcmMtu> buffer;
+    byte_array<PcmMtu> flat;
+    snd_pcm_status_t *status;
+    PcmEpollDgram *conn = nullptr;
+    double phase = 0.0;
+    double frequency = 440.0;
+};
 
 template <auto sample_rate = Wigwam::default_sample_rate,
           auto channels = Wigwam::default_channels>
 static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
-                                snd_pcm_uframes_t offset, int count,
-                                double *_phase, double frequency = 440.0)
+                                struct async_private_data *priv,
+                                snd_pcm_uframes_t offset, int count)
 {
     /* verify and prepare the contents of areas */
     unsigned char *samples[channels];
@@ -42,26 +53,52 @@ static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
     }
 
     /* fill the channel areas */
-    double phase = *_phase;
-    double step = max_phase * frequency / sample_rate;
-    while (count-- > 0)
+    double phase = priv->phase;
+    double step = max_phase * priv->frequency / sample_rate;
+
+    if (priv->conn)
     {
-        int16_t res = std::sin(phase) * std::numeric_limits<int16_t>::max();
-        // put point in message to python
-
-        for (chn = 0; chn < channels; chn++)
+        while (count-- > 0)
         {
-            *((int16_t *)samples[chn]) = res;
-            samples[chn] += steps[chn];
-        }
+            int16_t res =
+                std::sin(phase) * std::numeric_limits<int16_t>::max();
 
-        phase += step;
-        if (phase >= max_phase)
-        {
-            phase -= max_phase;
+            for (chn = 0; chn < channels; chn++)
+            {
+                *((int16_t *)samples[chn]) = res;
+                priv->buffer.write<default_endian>(res);
+                samples[chn] += steps[chn];
+            }
+
+            phase += step;
+            if (phase >= max_phase)
+            {
+                phase -= max_phase;
+            }
         }
     }
-    *_phase = phase;
+    else
+    {
+        while (count-- > 0)
+        {
+            int16_t res =
+                std::sin(phase) * std::numeric_limits<int16_t>::max();
+            // put point in message to python
+
+            for (chn = 0; chn < channels; chn++)
+            {
+                *((int16_t *)samples[chn]) = res;
+                samples[chn] += steps[chn];
+            }
+
+            phase += step;
+            if (phase >= max_phase)
+            {
+                phase -= max_phase;
+            }
+        }
+    }
+    priv->phase = phase;
 }
 
 static int xrun_recovery(snd_pcm_t *handle, int err)
@@ -94,13 +131,6 @@ static int xrun_recovery(snd_pcm_t *handle, int err)
     return err;
 }
 
-struct async_private_data
-{
-    snd_pcm_status_t *status;
-    PcmEpollDgram *conn = nullptr;
-    double phase = 0.0;
-};
-
 inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
 {
     const snd_pcm_channel_area_t *my_areas;
@@ -126,24 +156,37 @@ inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
         snd_htimestamp_t tstamp;
         snd_pcm_status_get_htstamp(priv->status, &tstamp);
 
+        /*
         CORAL_LOGGER.log("%lu %ld.%09ld\n", delayp, (long)tstamp.tv_sec,
                          tstamp.tv_nsec);
+                         */
 
-        (void)tstamp.tv_sec;
-        (void)tstamp.tv_nsec;
-        (void)delayp;
+        {
+            /* Start message-tracking context. */
+            auto ctx = priv->buffer.context();
 
-        // message to Python:
-        // uint32_t tv_sec  - sizeof(time_t) = 8 bytes
-        // uint32_t tv_nsec
-        // int32_t delayp
-        // int16_t[] l/r samples...
+            /* Add custom message header. */
+            priv->buffer.write<default_endian, struct_id_t>(0);
 
-        generate_sine_int16<>(my_areas, offset, frames, &priv->phase);
+            /* Timestamp header. */
+            priv->buffer.write<default_endian>(tstamp.tv_sec);
+            priv->buffer.write<default_endian, uint32_t>(tstamp.tv_nsec);
+            priv->buffer.write<default_endian, uint32_t>(delayp);
+
+            // int16_t[] l/r samples...
+            generate_sine_int16<>(my_areas, priv, offset, frames);
+        }
+
+        /* Send message. */
+        std::size_t len = 0;
+        LogReturnValIfNot(
+            ToBool(priv->buffer.get_message(priv->flat.data(), len)), -1);
+        LogReturnValIfNot(
+            ToBool(priv->conn->send_message(priv->flat.data(), len)), -1);
     }
     else
     {
-        generate_sine_int16<>(my_areas, offset, frames, &priv->phase);
+        generate_sine_int16<>(my_areas, priv, offset, frames);
     }
 
     commitres = snd_pcm_mmap_commit(handle, offset, frames);

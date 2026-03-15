@@ -8,7 +8,7 @@ factories:
 port_overrides:
   runtimepy_http_server: 8000
 
-app: tasks.pcm.dev
+app: apothecary.subprocess.wigwam.pcm.dev
 
 tasks:
   - name: pcm
