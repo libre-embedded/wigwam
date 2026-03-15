@@ -172,19 +172,16 @@ inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv,
     return 0;
 }
 
-static void async_direct_callback(snd_async_handler_t *ahandler)
+static bool handle_pcm_state(snd_pcm_t *handle)
 {
-    snd_pcm_t *handle = snd_async_handler_get_pcm(ahandler);
-    struct async_private_data *data =
-        (struct async_private_data *)snd_async_handler_get_callback_private(
-            ahandler);
-    int err;
-
     auto state = snd_pcm_state(handle);
     bool start = false;
+    int err;
+
     switch (state)
     {
     case SND_PCM_STATE_PREPARED:
+        CORAL_LOGGER.log("PREPARED\n");
         start = true;
         break;
 
@@ -198,7 +195,7 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
         break;
 
     case SND_PCM_STATE_SUSPENDED:
-        CORAL_LOGGER.log("suspend (%d)\n", state);
+        CORAL_LOGGER.log("SUSPENDED\n");
         err = xrun_recovery(handle, -ESTRPIPE);
         SndExit(err);
         break;
@@ -208,7 +205,23 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
         break;
     }
 
-    LogExitIf(handle_pcm(handle, data, start), -1);
+    return start;
+}
+
+static void async_direct_callback(snd_async_handler_t *ahandler)
+{
+    snd_pcm_t *handle = snd_async_handler_get_pcm(ahandler);
+    struct async_private_data *data =
+        (struct async_private_data *)snd_async_handler_get_callback_private(
+            ahandler);
+
+    int tries = 3;
+    int err = -EPIPE;
+    while (err == -EPIPE and tries--)
+    {
+        err = handle_pcm(handle, data, handle_pcm_state(handle));
+    }
+    SndExit(err);
 }
 
 template <ifgen_struct T>
