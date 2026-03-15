@@ -23,8 +23,8 @@ struct async_private_data
     byte_array<PcmMtu> flat;
     snd_pcm_status_t *status;
     PcmEpollDgram *conn = nullptr;
+    PcmControl *pcm_control;
     double phase = 0.0;
-    double frequency = 440.0;
 };
 
 template <auto sample_rate = Wigwam::default_sample_rate,
@@ -54,7 +54,7 @@ static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
 
     /* fill the channel areas */
     double phase = priv->phase;
-    double step = max_phase * priv->frequency / sample_rate;
+    double step = max_phase * priv->pcm_control->frequency / sample_rate;
 
     if (priv->conn)
     {
@@ -103,6 +103,8 @@ static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
 
 static int xrun_recovery(snd_pcm_t *handle, int err)
 {
+    CORAL_LOGGER.log("Stream recovery: %d %s.\n", err, snd_strerror(err));
+
     switch (err)
     {
     case -EPIPE:
@@ -120,7 +122,6 @@ static int xrun_recovery(snd_pcm_t *handle, int err)
         }
         break;
     default:
-        CORAL_LOGGER.log("Stream recovery: %d %s.\n", err, snd_strerror(err));
         break;
     }
 
@@ -137,12 +138,16 @@ inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
     SndErr(err);
 
     frames = avail;
+
     err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
+    SndErr(err);
+    /*
     if (err < 0)
     {
         err = xrun_recovery(handle, err);
         SndErr(err);
     }
+    */
 
     if (priv->conn)
     {
@@ -205,13 +210,22 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
     auto state = snd_pcm_state(handle);
     switch (state)
     {
+    case SND_PCM_STATE_PREPARED:
+        CORAL_LOGGER.log("prepared (%d)\n", state);
+        LogReturnIf(handle_pcm(handle, data));
+        err = snd_pcm_start(handle);
+        SndErrRet(err);
+        break;
     case SND_PCM_STATE_RUNNING:
         break;
     case SND_PCM_STATE_XRUN:
+        CORAL_LOGGER.log("xrun (%d)\n", state);
+        // err = snd_pcm_recover(handle, -EPIPE, 0);
         err = xrun_recovery(handle, -EPIPE);
         SndExit(err);
         break;
     case SND_PCM_STATE_SUSPENDED:
+        CORAL_LOGGER.log("suspend (%d)\n", state);
         err = xrun_recovery(handle, -ESTRPIPE);
         SndExit(err);
         break;
@@ -221,6 +235,21 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
     }
 
     LogExitIf(handle_pcm(handle, data), 0);
+}
+
+template <ifgen_struct T>
+inline void forward_struct(const T *elem, PcmEpollDgram &conn)
+{
+    Coral::MessageBuffer<T::size + sizeof(struct_id_t)> buffer;
+    {
+        auto ctx = buffer.context();
+        ctx.template point<default_endian>(elem);
+    }
+
+    std::size_t len = 0;
+    byte_array<T::size + sizeof(struct_id_t)> flat;
+    LogReturnIfNot(ToBool(buffer.get_message(flat.data(), len)));
+    conn.send_message(flat.data(), len);
 }
 
 void pcm_entry(Coral::CommandLine &cli)
@@ -250,14 +279,16 @@ void pcm_entry(Coral::CommandLine &cli)
 
     snd_pcm_status_malloc(&data.status);
 
+    /* Message interface. */
+    StructReceiver receiver;
+    data.pcm_control = &receiver.pcm_control;
+    data.pcm_control->frequency = 440.0;
+
     const char *rx_name = cli.at<0>();
     const char *tx_name = cli.at<1>();
     if (rx_name and tx_name)
     {
         CORAL_LOGGER.flush = true;
-
-        /* Message interface. */
-        StructReceiver receiver;
 
         PcmEpollDgram conn(app.epoll, rx_name, tx_name);
         conn.callback = [&receiver](const std::byte *data, std::size_t len) {
@@ -266,7 +297,11 @@ void pcm_entry(Coral::CommandLine &cli)
 
         data.conn = &conn;
 
-        // custom message handler
+        /* Forward control messages (loopback). */
+        receiver.pcm_control_handler =
+            [&conn](const decltype(receiver.pcm_control) &instance) {
+                forward_struct(&instance, conn);
+            };
 
         LogReturnIf(handle_pcm(handle, &data));
         err = snd_pcm_start(handle);

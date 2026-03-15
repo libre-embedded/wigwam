@@ -29,6 +29,9 @@ int set_swparams(snd_pcm_t *handle, snd_pcm_sframes_t period_size,
     err = snd_pcm_sw_params_set_avail_min(handle, swparams, period_size);
     SndErr(err);
 
+    // err = snd_pcm_sw_params_set_silence_size(handle, swparams, 2000);
+    // SndErr(err);
+
     /* write the parameters to the playback device */
     err = snd_pcm_sw_params(handle, swparams);
     SndErr(err);
