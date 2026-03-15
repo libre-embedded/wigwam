@@ -56,46 +56,25 @@ static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
     double phase = priv->phase;
     double step = max_phase * priv->pcm_control->frequency / sample_rate;
 
-    if (priv->conn)
+    while (count-- > 0)
     {
-        while (count-- > 0)
+        int16_t res = std::sin(phase) * std::numeric_limits<int16_t>::max();
+
+        for (chn = 0; chn < channels; chn++)
         {
-            int16_t res =
-                std::sin(phase) * std::numeric_limits<int16_t>::max();
+            *((int16_t *)samples[chn]) = res;
+            samples[chn] += steps[chn];
 
-            for (chn = 0; chn < channels; chn++)
+            if (priv->conn)
             {
-                *((int16_t *)samples[chn]) = res;
                 priv->buffer.write<default_endian>(res);
-                samples[chn] += steps[chn];
-            }
-
-            phase += step;
-            if (phase >= max_phase)
-            {
-                phase -= max_phase;
             }
         }
-    }
-    else
-    {
-        while (count-- > 0)
+
+        phase += step;
+        if (phase >= max_phase)
         {
-            int16_t res =
-                std::sin(phase) * std::numeric_limits<int16_t>::max();
-            // put point in message to python
-
-            for (chn = 0; chn < channels; chn++)
-            {
-                *((int16_t *)samples[chn]) = res;
-                samples[chn] += steps[chn];
-            }
-
-            phase += step;
-            if (phase >= max_phase)
-            {
-                phase -= max_phase;
-            }
+            phase -= max_phase;
         }
     }
     priv->phase = phase;
@@ -128,7 +107,8 @@ static int xrun_recovery(snd_pcm_t *handle, int err)
     return 0;
 }
 
-inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
+inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv,
+                      bool start = false)
 {
     const snd_pcm_channel_area_t *my_areas;
     snd_pcm_sframes_t commitres, avail, delayp;
@@ -149,12 +129,6 @@ inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
 
         snd_htimestamp_t tstamp;
         snd_pcm_status_get_htstamp(priv->status, &tstamp);
-
-        /*
-        CORAL_LOGGER.log("%lu %ld.%09ld\n", delayp, (long)tstamp.tv_sec,
-                         tstamp.tv_nsec);
-                         */
-
         {
             /* Start message-tracking context. */
             auto ctx = priv->buffer.context();
@@ -189,6 +163,12 @@ inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
         SndErr(err);
     }
 
+    if (start)
+    {
+        err = snd_pcm_start(handle);
+        SndErr(err);
+    }
+
     return 0;
 }
 
@@ -201,14 +181,11 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
     int err;
 
     auto state = snd_pcm_state(handle);
-    bool restart = false;
+    bool start = false;
     switch (state)
     {
     case SND_PCM_STATE_PREPARED:
-        CORAL_LOGGER.log("prepared (%d)\n", state);
-        LogReturnIf(handle_pcm(handle, data));
-        err = snd_pcm_start(handle);
-        SndErrRet(err);
+        start = true;
         break;
 
     case SND_PCM_STATE_RUNNING:
@@ -217,7 +194,7 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
     case SND_PCM_STATE_XRUN:
         err = xrun_recovery(handle, -EPIPE);
         SndExit(err);
-        restart = true;
+        start = true;
         break;
 
     case SND_PCM_STATE_SUSPENDED:
@@ -231,13 +208,7 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
         break;
     }
 
-    LogExitIf(handle_pcm(handle, data), 0);
-
-    if (restart)
-    {
-        err = snd_pcm_start(handle);
-        SndErrRet(err);
-    }
+    LogExitIf(handle_pcm(handle, data, start), -1);
 }
 
 template <ifgen_struct T>
@@ -326,9 +297,7 @@ void pcm_entry(Coral::CommandLine &cli)
                 forward_struct(&instance, conn);
             };
 
-        LogReturnIf(handle_pcm(handle, &data));
-        err = snd_pcm_start(handle);
-        SndErrRet(err);
+        LogReturnIf(handle_pcm(handle, &data, true));
         app.run();
     }
     else
@@ -338,9 +307,7 @@ void pcm_entry(Coral::CommandLine &cli)
         SndErrRet(err);
         snd_pcm_dump(handle, output);
 
-        LogReturnIf(handle_pcm(handle, &data));
-        err = snd_pcm_start(handle);
-        SndErrRet(err);
+        LogReturnIf(handle_pcm(handle, &data, true));
         app.run();
     }
 
