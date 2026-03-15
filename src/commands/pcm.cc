@@ -15,7 +15,7 @@ namespace Wigwam
 static constexpr auto max_phase = std::numbers::pi * 2;
 
 static constexpr std::size_t PcmMtu = 8192;
-using PcmEpollDgram = EpollDgram<PcmMtu, 8>;
+using PcmEpollDgram = EpollDgram<PcmMtu, 4>;
 
 struct async_private_data
 {
@@ -103,32 +103,28 @@ static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
 
 static int xrun_recovery(snd_pcm_t *handle, int err)
 {
-    CORAL_LOGGER.log("stream recovery\n");
-
-    if (err == -EPIPE)
-    { /* under-run */
-        err = snd_pcm_prepare(handle);
-        if (err < 0)
-            CORAL_LOGGER.log(
-                "Can't recovery from underrun, prepare failed: %s\n",
-                snd_strerror(err));
-        return 0;
-    }
-    else if (err == -ESTRPIPE)
+    switch (err)
     {
+    case -EPIPE:
+        err = snd_pcm_prepare(handle);
+        SndErr(err);
+        break;
+    case -ESTRPIPE:
         while ((err = snd_pcm_resume(handle)) == -EAGAIN)
             sleep(1); /* wait until the suspend flag is released */
+
         if (err < 0)
         {
             err = snd_pcm_prepare(handle);
-            if (err < 0)
-                CORAL_LOGGER.log(
-                    "Can't recovery from suspend, prepare failed: %s\n",
-                    snd_strerror(err));
+            SndErr(err);
         }
-        return 0;
+        break;
+    default:
+        CORAL_LOGGER.log("Stream recovery: %d %s.\n", err, snd_strerror(err));
+        break;
     }
-    return err;
+
+    return 0;
 }
 
 inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
@@ -181,8 +177,7 @@ inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv)
         std::size_t len = 0;
         LogReturnValIfNot(
             ToBool(priv->buffer.get_message(priv->flat.data(), len)), -1);
-        LogReturnValIfNot(
-            ToBool(priv->conn->send_message(priv->flat.data(), len)), -1);
+        priv->conn->send_message(priv->flat.data(), len);
     }
     else
     {
@@ -207,8 +202,11 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
             ahandler);
     int err;
 
-    switch (snd_pcm_state(handle))
+    auto state = snd_pcm_state(handle);
+    switch (state)
     {
+    case SND_PCM_STATE_RUNNING:
+        break;
     case SND_PCM_STATE_XRUN:
         err = xrun_recovery(handle, -EPIPE);
         SndExit(err);
@@ -216,7 +214,9 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
     case SND_PCM_STATE_SUSPENDED:
         err = xrun_recovery(handle, -ESTRPIPE);
         SndExit(err);
+        break;
     default:
+        CORAL_LOGGER.log("%d\n", state);
         break;
     }
 
