@@ -5,6 +5,9 @@ extern "C"
 #include <alsa/asoundlib.h>
 }
 #include "coral/logging/macros.h"
+#include "generated/enums/ChannelConfig.h"
+#include "generated/enums/SampleFormat.h"
+#include "generated/enums/SampleRate.h"
 
 #ifndef SndErr
 #define SndErr(err)                                                           \
@@ -39,15 +42,12 @@ extern "C"
 namespace Wigwam
 {
 
-static constexpr auto default_sample_rate = 48000u;
-static constexpr auto default_channels = 2u;
-static constexpr snd_pcm_format_t default_format = SND_PCM_FORMAT_S16_LE;
-
 int set_swparams(snd_pcm_t *handle, snd_pcm_sframes_t period_size,
                  snd_pcm_sframes_t buffer_size);
 
-template <auto sample_rate = default_sample_rate, auto format = default_format,
-          auto channels = default_channels>
+template <auto sample_rate = SampleRate_default,
+          auto format = SampleFormat_default,
+          auto channels = ChannelConfig_default>
 int set_hwparams(snd_pcm_t *handle, snd_pcm_sframes_t &period_size,
                  snd_pcm_sframes_t &buffer_size,
                  unsigned int buffer_time = 8000,
@@ -70,19 +70,21 @@ int set_hwparams(snd_pcm_t *handle, snd_pcm_sframes_t &period_size,
     SndErr(err);
 
     /* set the sample format */
-    err = snd_pcm_hw_params_set_format(handle, params, format);
+    err =
+        snd_pcm_hw_params_set_format(handle, params, snd_pcm_format_t(format));
     SndErr(err);
 
     /* set the count of channels */
-    err = snd_pcm_hw_params_set_channels(handle, params, channels);
+    err = snd_pcm_hw_params_set_channels(handle, params,
+                                         std::to_underlying(channels));
     SndErr(err);
 
     /* set the stream rate */
-    auto rrate = sample_rate;
+    auto rrate = std::to_underlying(sample_rate);
     err = snd_pcm_hw_params_set_rate_near(handle, params, &rrate, 0);
     SndErr(err);
 
-    LogReturnValIfNot(rrate == sample_rate, -EINVAL);
+    LogReturnValIfNot(rrate == std::to_underlying(sample_rate), -EINVAL);
 
     /* set the buffer time */
     int dir;

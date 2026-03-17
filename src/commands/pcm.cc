@@ -27,17 +27,17 @@ struct async_private_data
     double phase = 0.0;
 };
 
-template <auto sample_rate = Wigwam::default_sample_rate,
-          auto channels = Wigwam::default_channels>
+template <auto sample_rate = SampleRate_default,
+          auto channels = ChannelConfig_default>
 static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
                                 struct async_private_data *priv,
                                 snd_pcm_uframes_t offset, int count)
 {
     /* verify and prepare the contents of areas */
-    unsigned char *samples[channels];
-    int steps[channels];
+    unsigned char *samples[std::to_underlying(channels)];
+    int steps[std::to_underlying(channels)];
     unsigned int chn;
-    for (chn = 0; chn < channels; chn++)
+    for (chn = 0; chn < std::to_underlying(channels); chn++)
     {
         auto modulo = areas[chn].first % 8;
         LogExitIf(modulo, EXIT_FAILURE);
@@ -54,13 +54,14 @@ static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
 
     /* fill the channel areas */
     double phase = priv->phase;
-    double step = max_phase * priv->pcm_control->frequency / sample_rate;
+    double step = max_phase * priv->pcm_control->frequency /
+                  std::to_underlying(sample_rate);
 
     while (count-- > 0)
     {
         int16_t res = std::sin(phase) * std::numeric_limits<int16_t>::max();
 
-        for (chn = 0; chn < channels; chn++)
+        for (chn = 0; chn < std::to_underlying(channels); chn++)
         {
             *((int16_t *)samples[chn]) = res;
             samples[chn] += steps[chn];
@@ -247,7 +248,7 @@ void pcm_entry(Coral::CommandLine &cli)
 
     snd_pcm_t *handle;
     // move to command-line argument
-    auto err = snd_pcm_open(&handle, "hw:2,0", SND_PCM_STREAM_PLAYBACK, 0);
+    auto err = snd_pcm_open(&handle, "hw:0,0", SND_PCM_STREAM_PLAYBACK, 0);
     SndErrRet(err);
 
     struct async_private_data data;
