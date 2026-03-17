@@ -22,8 +22,8 @@ template <std::integral raw_sample_t> class WaveformSynth
     {
         for (auto chn = 0u; chn < points.size(); chn++)
         {
-            points[chn] =
-                get_point(chn) * std::numeric_limits<raw_sample_t>::max();
+            points[chn] = std::clamp(get_point(chn), -1.0, 1.0) *
+                          std::numeric_limits<raw_sample_t>::max();
         }
         phase.step();
     }
