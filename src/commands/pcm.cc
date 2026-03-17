@@ -2,54 +2,19 @@
 #include "WigwamApp.h"
 #include "generated/custom/struct_receiver.h"
 #include "io/net/EpollDgram.h"
+#include "math/WaveformSynth.h"
 #include "pcm.h"
-#include <cmath>
 
 namespace Wigwam
 {
 
-template <auto sample_rate = SampleRate_default> struct Phase
-{
-    double value = 0.0;
-
-    static constexpr auto max_phase = std::numbers::pi * 2;
-    static constexpr auto step_rad =
-        max_phase / std::to_underlying(sample_rate);
-
-    inline void step(void)
-    {
-        value += step_rad;
-        if (value >= max_phase)
-        {
-            value -= max_phase;
-        }
-    }
-};
-
-struct TrigWaveform
-{
-    // make a reference?
-    Phase<> phase;
-
-    template <std::integral raw_sample_t>
-    inline raw_sample_t integral_sin(double frequency, bool do_step = true)
-    {
-        auto result = std::sin(frequency * phase.value) *
-                      std::numeric_limits<raw_sample_t>::max();
-        if (do_step)
-        {
-            phase.step();
-        }
-        return result;
-    }
-};
-
-template <std::size_t mtu = 8192, std::size_t max_messages = 4>
+template <std::integral raw_sample_t, std::size_t mtu = 8192,
+          std::size_t max_messages = 4>
 struct RuntimeStateBase
 {
-    // decouple
-    TrigWaveform trig;
-    PcmControl *pcm_control;
+    /* Runtime audio synthesis. */
+    using Synth = WaveformSynth<raw_sample_t>;
+    Synth synth;
 
     /* Unix socket messaging. */
     Coral::MessageBuffer<mtu> buffer;
@@ -64,9 +29,14 @@ struct RuntimeStateBase
     {
         uint8_t *head;
         int stride;
+
+        inline void write(raw_sample_t point)
+        {
+            *((raw_sample_t *)head) = point;
+            head += stride;
+        }
     };
-    template <class T> using audio_array = std::array<T, Audio::sample_length>;
-    audio_array<sample_writer> writers;
+    Synth::template audio_array<sample_writer> writers;
 
     inline void initialize(const snd_pcm_channel_area_t *areas,
                            snd_pcm_uframes_t offset)
@@ -87,45 +57,32 @@ struct RuntimeStateBase
         }
     }
 
-    template <std::integral raw_sample_t>
-    inline void write_sample(audio_array<raw_sample_t> &samples)
+    inline void handle_samples(const snd_pcm_channel_area_t *areas,
+                               snd_pcm_uframes_t offset, int count)
     {
-        for (auto chn = 0u; chn < samples.size(); chn++)
+        initialize(areas, offset);
+        while (count-- > 0)
         {
-            *((raw_sample_t *)writers[chn].head) = samples[chn];
-            writers[chn].head += writers[chn].stride;
+            synth.update();
 
-            if (conn)
+            /* Handle other sources. */
+            (void)synth.points;
+
+            /* Publish samples and step synth. */
+            for (auto chn = 0u; chn < synth.points.size(); chn++)
             {
-                buffer.template write<default_endian>(samples[chn]);
+                writers[chn].write(synth.points[chn]);
+                if (conn)
+                {
+                    buffer.template write<default_endian>(synth.points[chn]);
+                }
             }
         }
     }
 };
-using RuntimeState = RuntimeStateBase<>;
-
-template <std::integral raw_sample_t = int16_t>
-static inline void handle_samples(const snd_pcm_channel_area_t *areas,
-                                  RuntimeState *state,
-                                  snd_pcm_uframes_t offset, int count)
-{
-    state->initialize(areas, offset);
-
-    RuntimeState::audio_array<raw_sample_t> scratch;
-
-    while (count-- > 0)
-    {
-        /* Populate channel samples. */
-        auto res = state->trig.integral_sin<raw_sample_t>(
-            state->pcm_control->frequency);
-        for (auto chn = 0u; chn < scratch.size(); chn++)
-        {
-            scratch[chn] = res;
-        }
-
-        state->write_sample<raw_sample_t>(scratch);
-    }
-}
+/* Use struct as source of truth. */
+using RuntimeState =
+    RuntimeStateBase<std::remove_reference<decltype(Audio::sample[0])>::type>;
 
 static int xrun_recovery(snd_pcm_t *handle, int err)
 {
@@ -188,7 +145,7 @@ inline int handle_pcm(snd_pcm_t *handle, RuntimeState *state,
             state->buffer.write<default_endian, uint32_t>(tstamp.tv_nsec);
             state->buffer.write<default_endian, uint32_t>(delayp);
 
-            handle_samples<>(my_areas, state, offset, frames);
+            state->handle_samples(my_areas, offset, frames);
         }
 
         /* Send message. */
@@ -199,7 +156,7 @@ inline int handle_pcm(snd_pcm_t *handle, RuntimeState *state,
     }
     else
     {
-        handle_samples<>(my_areas, state, offset, frames);
+        state->handle_samples(my_areas, offset, frames);
     }
 
     commitres = snd_pcm_mmap_commit(handle, offset, frames);
@@ -301,8 +258,8 @@ void pcm_entry(Coral::CommandLine &cli)
 
     /* Message interface. */
     StructReceiver receiver;
-    data.pcm_control = &receiver.pcm_control;
-    data.pcm_control->frequency = 440.0;
+    data.synth.pcm_control = &receiver.pcm_control;
+    data.synth.pcm_control->frequency = 440.0;
 
     receiver.non_struct = [](const std::byte *data, std::size_t len) {
         std::cout << "custom message: '";
