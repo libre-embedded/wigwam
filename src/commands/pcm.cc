@@ -247,8 +247,7 @@ void pcm_entry(Coral::CommandLine &cli)
     app.setup_signal_handling();
 
     snd_pcm_t *handle;
-    // move to command-line argument
-    auto err = snd_pcm_open(&handle, "hw:0,0", SND_PCM_STREAM_PLAYBACK, 0);
+    auto err = snd_pcm_open(&handle, cli.at<0>(), SND_PCM_STREAM_PLAYBACK, 0);
     SndErrRet(err);
 
     struct async_private_data data;
@@ -292,8 +291,8 @@ void pcm_entry(Coral::CommandLine &cli)
         return len;
     };
 
-    const char *rx_name = cli.at<0>();
-    const char *tx_name = cli.at<1>();
+    const char *rx_name = cli.at<1>();
+    const char *tx_name = cli.at<2>();
     if (rx_name and tx_name)
     {
         CORAL_LOGGER.flush = true;
