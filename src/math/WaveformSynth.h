@@ -20,6 +20,8 @@ template <std::integral raw_sample_t> class WaveformSynth
 
     inline void update(void)
     {
+        static_assert(std::is_signed_v<raw_sample_t>);
+
         for (auto chn = 0u; chn < points.size(); chn++)
         {
             points[chn] = std::clamp(get_point(chn), -1.0, 1.0) *
