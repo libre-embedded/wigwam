@@ -8,11 +8,47 @@
 namespace Wigwam
 {
 
+template <auto sample_rate = SampleRate_default> struct Phase
+{
+    double value = 0.0;
+
+    static constexpr auto max_phase = std::numbers::pi * 2;
+    static constexpr auto step_rad =
+        max_phase / std::to_underlying(sample_rate);
+
+    inline void step(void)
+    {
+        value += step_rad;
+        if (value >= max_phase)
+        {
+            value -= max_phase;
+        }
+    }
+};
+
+struct TrigWaveform
+{
+    // make a reference?
+    Phase<> phase;
+
+    template <std::integral raw_sample_t>
+    inline raw_sample_t integral_sin(double frequency, bool do_step = true)
+    {
+        auto result = std::sin(frequency * phase.value) *
+                      std::numeric_limits<raw_sample_t>::max();
+        if (do_step)
+        {
+            phase.step();
+        }
+        return result;
+    }
+};
+
 template <std::size_t mtu = 8192, std::size_t max_messages = 4>
 struct RuntimeStateBase
 {
-    // need to de-couple
-    double phase = 0.0;
+    // decouple
+    TrigWaveform trig;
     PcmControl *pcm_control;
 
     /* Unix socket messaging. */
@@ -68,9 +104,6 @@ struct RuntimeStateBase
 };
 using RuntimeState = RuntimeStateBase<>;
 
-// decouple
-static constexpr auto max_phase = std::numbers::pi * 2;
-
 template <std::integral raw_sample_t = int16_t>
 static inline void handle_samples(const snd_pcm_channel_area_t *areas,
                                   RuntimeState *state,
@@ -78,36 +111,20 @@ static inline void handle_samples(const snd_pcm_channel_area_t *areas,
 {
     state->initialize(areas, offset);
 
-    // decouple
-    double phase = state->phase;
-    double step = state->pcm_control->frequency * max_phase /
-                  std::to_underlying(SampleRate_default);
-
     RuntimeState::audio_array<raw_sample_t> scratch;
 
     while (count-- > 0)
     {
-        // decouple + split to separate channels
-        raw_sample_t res =
-            std::sin(phase) * std::numeric_limits<raw_sample_t>::max();
-
+        /* Populate channel samples. */
+        auto res = state->trig.integral_sin<raw_sample_t>(
+            state->pcm_control->frequency);
         for (auto chn = 0u; chn < scratch.size(); chn++)
         {
             scratch[chn] = res;
         }
 
         state->write_sample<raw_sample_t>(scratch);
-
-        // decouple
-        phase += step;
-        if (phase >= max_phase)
-        {
-            phase -= max_phase;
-        }
     }
-
-    // decouple
-    state->phase = phase;
 }
 
 static int xrun_recovery(snd_pcm_t *handle, int err)
@@ -325,6 +342,9 @@ void pcm_entry(Coral::CommandLine &cli)
             [&conn](const decltype(receiver.pcm_control) &instance) {
                 conn.forward(&instance);
             };
+
+        /* Send initial state feedback. */
+        conn.forward(&receiver.pcm_control);
 
         LogReturnIf(handle_pcm(handle, &data, true));
         app.run();
