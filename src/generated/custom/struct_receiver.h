@@ -7,12 +7,12 @@
 #ifndef WIGWAM_CUSTOM_STRUCT_RECEIVER_H
 #define WIGWAM_CUSTOM_STRUCT_RECEIVER_H
 
+#include "../structs/Audio.h"
 #include "../structs/CobsDecoder.h"
 #include "../structs/CobsEncoder.h"
 #include "../structs/McuDecoder.h"
 #include "../structs/PcmControl.h"
 #include "../structs/PcmStatus.h"
-#include "../structs/Stereo.h"
 #include "../structs/Struct1.h"
 #include "../structs/Struct2.h"
 #include "../structs/Struct3.h"
@@ -53,8 +53,8 @@ struct StructReceiver
     PcmControl pcm_control;
     struct_handler<decltype(pcm_control)> pcm_control_handler = nullptr;
 
-    Stereo stereo;
-    struct_handler<decltype(stereo)> stereo_handler = nullptr;
+    Audio audio;
+    struct_handler<decltype(audio)> audio_handler = nullptr;
 
     non_struct_handler non_struct = nullptr;
 
@@ -267,20 +267,19 @@ struct StructReceiver
                 drop_message(len);
             }
             break;
-        case decltype(stereo)::id:
-            if (len >= decltype(stereo)::size)
+        case decltype(audio)::id:
+            if (len >= decltype(audio)::size)
             {
-                stereo.decode<endianness>(
-                    reinterpret_cast<const decltype(stereo) *>(data)
-                        ->raw_ro());
+                audio.decode<endianness>(
+                    reinterpret_cast<const decltype(audio) *>(data)->raw_ro());
 
-                if (stereo_handler)
+                if (audio_handler)
                 {
-                    stereo_handler(stereo);
+                    audio_handler(audio);
                 }
 
-                data += decltype(stereo)::size;
-                len -= decltype(stereo)::size;
+                data += decltype(audio)::size;
+                len -= decltype(audio)::size;
             }
             else
             {

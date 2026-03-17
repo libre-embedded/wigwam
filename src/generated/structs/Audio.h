@@ -4,29 +4,29 @@
  */
 
 #pragma once
-#ifndef WIGWAM_STRUCTS_STEREO_H
-#define WIGWAM_STRUCTS_STEREO_H
+#ifndef WIGWAM_STRUCTS_AUDIO_H
+#define WIGWAM_STRUCTS_AUDIO_H
 
 #include "../ifgen/common.h"
 
 namespace Wigwam
 {
 
-struct [[gnu::packed]] Stereo
+struct [[gnu::packed]] Audio
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 9;   /*!< Stereo's identifier. */
-    static constexpr std::size_t size = 4; /*!< Stereo's size in bytes. */
+    static constexpr struct_id_t id = 9;   /*!< Audio's identifier. */
+    static constexpr std::size_t size = 4; /*!< Audio's size in bytes. */
 
     /* Fields. */
-    int16_t left;
-    int16_t right;
+    static constexpr std::size_t sample_length = 2;
+    int16_t sample[sample_length];
 
     /* Methods. */
     using Buffer = byte_array<size>;
     using Span = byte_span<size>;
 
-    auto operator<=>(const Stereo &) const = default;
+    auto operator<=>(const Audio &) const = default;
 
     /**
      * Get this instance as a fixed-size byte array.
@@ -72,8 +72,10 @@ struct [[gnu::packed]] Stereo
     inline void endian(void)
         requires(endianness != std::endian::native)
     {
-        left = handle_endian<endianness>(left);
-        right = handle_endian<endianness>(right);
+        for (std::size_t i = 0; i < sample_length; i++)
+        {
+            sample[i] = handle_endian<endianness>(sample[i]);
+        }
     }
 
     /**
@@ -88,7 +90,7 @@ struct [[gnu::packed]] Stereo
     {
         *buffer = *raw_ro();
 
-        reinterpret_cast<Stereo *>(buffer)->endian<endianness>();
+        reinterpret_cast<Audio *>(buffer)->endian<endianness>();
 
         return size;
     }
@@ -111,8 +113,8 @@ struct [[gnu::packed]] Stereo
     }
 };
 
-static_assert(sizeof(Stereo) == Stereo::size);
-static_assert(ifgen_struct<Stereo>);
+static_assert(sizeof(Audio) == Audio::size);
+static_assert(ifgen_struct<Audio>);
 
 }; // namespace Wigwam
 
