@@ -50,7 +50,7 @@ template <auto sample_rate = SampleRate_default,
           auto channels = ChannelConfig_default>
 int set_hwparams(snd_pcm_t *handle, snd_pcm_sframes_t &period_size,
                  snd_pcm_sframes_t &buffer_size,
-                 unsigned int buffer_time_us = 8000,
+                 unsigned int buffer_num_periods = 2,
                  unsigned int period_time_us = 4000)
 {
     snd_pcm_hw_params_t *params;
@@ -88,6 +88,7 @@ int set_hwparams(snd_pcm_t *handle, snd_pcm_sframes_t &period_size,
 
     /* set the buffer time */
     int dir;
+    auto buffer_time_us = buffer_num_periods * period_time_us;
     err = snd_pcm_hw_params_set_buffer_time_near(handle, params,
                                                  &buffer_time_us, &dir);
     SndErr(err);
