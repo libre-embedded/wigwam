@@ -5,9 +5,9 @@ extern "C"
 #include <alsa/asoundlib.h>
 }
 #include "coral/logging/macros.h"
-#include "generated/enums/ChannelConfig.h"
 #include "generated/enums/SampleFormat.h"
 #include "generated/enums/SampleRate.h"
+#include "generated/structs/Audio.h"
 
 #ifndef SndErr
 #define SndErr(err)                                                           \
@@ -47,7 +47,7 @@ int set_swparams(snd_pcm_t *handle, snd_pcm_sframes_t period_size,
 
 template <auto sample_rate = SampleRate_default,
           auto format = SampleFormat_default,
-          auto channels = ChannelConfig_default>
+          auto channels = Audio::sample_length>
 int set_hwparams(snd_pcm_t *handle, snd_pcm_sframes_t &period_size,
                  snd_pcm_sframes_t &buffer_size,
                  unsigned int buffer_num_periods = 2,
@@ -75,8 +75,7 @@ int set_hwparams(snd_pcm_t *handle, snd_pcm_sframes_t &period_size,
     SndErr(err);
 
     /* set the count of channels */
-    err = snd_pcm_hw_params_set_channels(handle, params,
-                                         std::to_underlying(channels));
+    err = snd_pcm_hw_params_set_channels(handle, params, channels);
     SndErr(err);
 
     /* set the stream rate */

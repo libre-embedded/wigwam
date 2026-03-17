@@ -28,16 +28,16 @@ struct async_private_data
 };
 
 template <auto sample_rate = SampleRate_default,
-          auto channels = ChannelConfig_default>
+          auto channels = Audio::sample_length>
 static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
                                 struct async_private_data *priv,
                                 snd_pcm_uframes_t offset, int count)
 {
     /* verify and prepare the contents of areas */
-    unsigned char *samples[std::to_underlying(channels)];
-    int steps[std::to_underlying(channels)];
+    unsigned char *samples[channels];
+    int steps[channels];
     unsigned int chn;
-    for (chn = 0; chn < std::to_underlying(channels); chn++)
+    for (chn = 0; chn < channels; chn++)
     {
         auto modulo = areas[chn].first % 8;
         LogExitIf(modulo, EXIT_FAILURE);
@@ -61,7 +61,7 @@ static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
     {
         int16_t res = std::sin(phase) * std::numeric_limits<int16_t>::max();
 
-        for (chn = 0; chn < std::to_underlying(channels); chn++)
+        for (chn = 0; chn < channels; chn++)
         {
             *((int16_t *)samples[chn]) = res;
             samples[chn] += steps[chn];

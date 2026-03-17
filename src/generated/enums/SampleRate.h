@@ -25,7 +25,7 @@ enum class SampleRate : uint32_t
 };
 static_assert(sizeof(SampleRate) == 4);
 
-static constexpr enum_id_t SampleRate_id = 7;
+static constexpr enum_id_t SampleRate_id = 6;
 
 static constexpr auto SampleRate_default = SampleRate::FOUR8;
 
