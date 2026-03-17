@@ -5,10 +5,6 @@
 #include "pcm.h"
 #include <cmath>
 
-#ifndef ESTRPIPE
-#define ESTRPIPE ESPIPE
-#endif
-
 namespace Wigwam
 {
 
@@ -188,7 +184,11 @@ inline int handle_pcm(snd_pcm_t *handle, RuntimeState *state,
     return 0;
 }
 
-static bool handle_pcm_state(snd_pcm_t *handle)
+#ifndef ESTRPIPE
+#define ESTRPIPE ESPIPE
+#endif
+
+static inline bool handle_pcm_state(snd_pcm_t *handle)
 {
     auto state = snd_pcm_state(handle);
     bool start = false;
