@@ -68,9 +68,10 @@ struct RuntimeStateBase
 };
 using RuntimeState = RuntimeStateBase<>;
 
+// decouple
 static constexpr auto max_phase = std::numbers::pi * 2;
-template <std::integral raw_sample_t = int16_t,
-          auto sample_rate = SampleRate_default>
+
+template <std::integral raw_sample_t = int16_t>
 static inline void handle_samples(const snd_pcm_channel_area_t *areas,
                                   RuntimeState *state,
                                   snd_pcm_uframes_t offset, int count)
@@ -80,7 +81,7 @@ static inline void handle_samples(const snd_pcm_channel_area_t *areas,
     // decouple
     double phase = state->phase;
     double step = state->pcm_control->frequency * max_phase /
-                  std::to_underlying(sample_rate);
+                  std::to_underlying(SampleRate_default);
 
     RuntimeState::audio_array<raw_sample_t> scratch;
 
