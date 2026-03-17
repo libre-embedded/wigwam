@@ -12,63 +12,78 @@
 namespace Wigwam
 {
 
-static constexpr auto max_phase = std::numbers::pi * 2;
-
-static constexpr std::size_t PcmMtu = 8192;
-using PcmEpollDgram = EpollDgram<PcmMtu, 4>;
-
-struct async_private_data
+template <std::size_t mtu = 8192, std::size_t max_messages = 4>
+struct RuntimeStateBase
 {
-    Coral::MessageBuffer<PcmMtu> buffer;
-    byte_array<PcmMtu> flat;
-    snd_pcm_status_t *status;
-    PcmEpollDgram *conn = nullptr;
-    PcmControl *pcm_control;
+    // need to de-couple
     double phase = 0.0;
-};
 
-template <auto sample_rate = SampleRate_default,
-          auto channels = Audio::sample_length>
-static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
-                                struct async_private_data *priv,
-                                snd_pcm_uframes_t offset, int count)
-{
-    /* verify and prepare the contents of areas */
-    unsigned char *samples[channels];
-    int steps[channels];
-    unsigned int chn;
-    for (chn = 0; chn < channels; chn++)
+    /* Unix socket messaging. */
+    Coral::MessageBuffer<mtu> buffer;
+    byte_array<mtu> flat;
+
+    using Dgram = EpollDgram<mtu, max_messages>;
+    Dgram *conn = nullptr;
+
+    /* PCM state. */
+    snd_pcm_status_t *status;
+    PcmControl *pcm_control;
+
+    struct sample_writer
     {
-        auto modulo = areas[chn].first % 8;
-        LogExitIf(modulo, EXIT_FAILURE);
+        uint8_t *head;
+        int stride;
+    };
+    std::array<sample_writer, Audio::sample_length> writers;
 
-        samples[chn] =
-            (((unsigned char *)areas[chn].addr) + (areas[chn].first / 8));
+    inline void initialize(const snd_pcm_channel_area_t *areas,
+                           snd_pcm_uframes_t offset)
+    {
+        for (auto chn = 0u; chn < writers.size(); chn++)
+        {
+            auto modulo = areas[chn].first % 8;
+            LogExitIf(modulo, EXIT_FAILURE);
 
-        modulo = areas[chn].step % 16;
-        LogExitIf(modulo, EXIT_FAILURE);
+            writers[chn].head =
+                (((unsigned char *)areas[chn].addr) + (areas[chn].first / 8));
 
-        steps[chn] = areas[chn].step / 8;
-        samples[chn] += offset * steps[chn];
+            modulo = areas[chn].step % 16;
+            LogExitIf(modulo, EXIT_FAILURE);
+
+            writers[chn].stride = areas[chn].step / 8;
+            writers[chn].head += offset * writers[chn].stride;
+        }
     }
+};
+using RuntimeState = RuntimeStateBase<>;
+
+static constexpr auto max_phase = std::numbers::pi * 2;
+template <std::integral raw_sample_t = int16_t,
+          auto sample_rate = SampleRate_default>
+static inline void handle_samples(const snd_pcm_channel_area_t *areas,
+                                  RuntimeState *state,
+                                  snd_pcm_uframes_t offset, int count)
+{
+    state->initialize(areas, offset);
 
     /* fill the channel areas */
-    double phase = priv->phase;
-    double step = max_phase * priv->pcm_control->frequency /
+    double phase = state->phase;
+    double step = max_phase * state->pcm_control->frequency /
                   std::to_underlying(sample_rate);
 
     while (count-- > 0)
     {
-        int16_t res = std::sin(phase) * std::numeric_limits<int16_t>::max();
+        raw_sample_t res =
+            std::sin(phase) * std::numeric_limits<raw_sample_t>::max();
 
-        for (chn = 0; chn < channels; chn++)
+        for (auto chn = 0u; chn < state->writers.size(); chn++)
         {
-            *((int16_t *)samples[chn]) = res;
-            samples[chn] += steps[chn];
+            *((raw_sample_t *)state->writers[chn].head) = res;
+            state->writers[chn].head += state->writers[chn].stride;
 
-            if (priv->conn)
+            if (state->conn)
             {
-                priv->buffer.write<default_endian>(res);
+                state->buffer.write<default_endian>(res);
             }
         }
 
@@ -78,7 +93,8 @@ static void generate_sine_int16(const snd_pcm_channel_area_t *areas,
             phase -= max_phase;
         }
     }
-    priv->phase = phase;
+
+    state->phase = phase;
 }
 
 static int xrun_recovery(snd_pcm_t *handle, int err)
@@ -108,7 +124,7 @@ static int xrun_recovery(snd_pcm_t *handle, int err)
     return 0;
 }
 
-inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv,
+inline int handle_pcm(snd_pcm_t *handle, RuntimeState *state,
                       bool start = false)
 {
     const snd_pcm_channel_area_t *my_areas;
@@ -123,38 +139,37 @@ inline int handle_pcm(snd_pcm_t *handle, struct async_private_data *priv,
     err = snd_pcm_mmap_begin(handle, &my_areas, &offset, &frames);
     SndErr(err);
 
-    if (priv->conn)
+    if (state->conn)
     {
-        err = snd_pcm_status(handle, priv->status);
+        err = snd_pcm_status(handle, state->status);
         SndErr(err);
 
         snd_htimestamp_t tstamp;
-        snd_pcm_status_get_htstamp(priv->status, &tstamp);
+        snd_pcm_status_get_htstamp(state->status, &tstamp);
         {
             /* Start message-tracking context. */
-            auto ctx = priv->buffer.context();
+            auto ctx = state->buffer.context();
 
             /* Add custom message header. */
-            priv->buffer.write<default_endian, struct_id_t>(0);
+            state->buffer.write<default_endian, struct_id_t>(0);
 
             /* Timestamp header. */
-            priv->buffer.write<default_endian>(tstamp.tv_sec);
-            priv->buffer.write<default_endian, uint32_t>(tstamp.tv_nsec);
-            priv->buffer.write<default_endian, uint32_t>(delayp);
+            state->buffer.write<default_endian>(tstamp.tv_sec);
+            state->buffer.write<default_endian, uint32_t>(tstamp.tv_nsec);
+            state->buffer.write<default_endian, uint32_t>(delayp);
 
-            // int16_t[] l/r samples...
-            generate_sine_int16<>(my_areas, priv, offset, frames);
+            handle_samples<>(my_areas, state, offset, frames);
         }
 
         /* Send message. */
         std::size_t len = 0;
         LogReturnValIfNot(
-            ToBool(priv->buffer.get_message(priv->flat.data(), len)), -1);
-        priv->conn->send_message(priv->flat.data(), len);
+            ToBool(state->buffer.get_message(state->flat.data(), len)), -1);
+        state->conn->send_message(state->flat.data(), len);
     }
     else
     {
-        generate_sine_int16<>(my_areas, priv, offset, frames);
+        handle_samples<>(my_areas, state, offset, frames);
     }
 
     commitres = snd_pcm_mmap_commit(handle, offset, frames);
@@ -212,9 +227,8 @@ static bool handle_pcm_state(snd_pcm_t *handle)
 static void async_direct_callback(snd_async_handler_t *ahandler)
 {
     snd_pcm_t *handle = snd_async_handler_get_pcm(ahandler);
-    struct async_private_data *data =
-        (struct async_private_data *)snd_async_handler_get_callback_private(
-            ahandler);
+    RuntimeState *data =
+        (RuntimeState *)snd_async_handler_get_callback_private(ahandler);
 
     int tries = 3;
     int err = -EPIPE;
@@ -223,21 +237,6 @@ static void async_direct_callback(snd_async_handler_t *ahandler)
         err = handle_pcm(handle, data, handle_pcm_state(handle));
     }
     SndExit(err);
-}
-
-template <ifgen_struct T>
-inline void forward_struct(const T *elem, PcmEpollDgram &conn)
-{
-    Coral::MessageBuffer<T::size + sizeof(struct_id_t)> buffer;
-    {
-        auto ctx = buffer.context();
-        ctx.template point<default_endian>(elem);
-    }
-
-    std::size_t len = 0;
-    byte_array<T::size + sizeof(struct_id_t)> flat;
-    LogReturnIfNot(ToBool(buffer.get_message(flat.data(), len)));
-    conn.send_message(flat.data(), len);
 }
 
 void pcm_entry(Coral::CommandLine &cli)
@@ -250,7 +249,7 @@ void pcm_entry(Coral::CommandLine &cli)
     auto err = snd_pcm_open(&handle, cli.at<0>(), SND_PCM_STREAM_PLAYBACK, 0);
     SndErrRet(err);
 
-    struct async_private_data data;
+    RuntimeState data;
     snd_pcm_sframes_t buffer_size;
     snd_pcm_sframes_t period_size;
     err = Wigwam::set_hwparams<>(handle, period_size, buffer_size);
@@ -297,7 +296,7 @@ void pcm_entry(Coral::CommandLine &cli)
     {
         CORAL_LOGGER.flush = true;
 
-        PcmEpollDgram conn(app.epoll, rx_name, tx_name);
+        RuntimeState::Dgram conn(app.epoll, rx_name, tx_name);
         conn.callback = [&receiver](const std::byte *data, std::size_t len) {
             receiver.handle_message<>(data, len);
         };
@@ -307,7 +306,7 @@ void pcm_entry(Coral::CommandLine &cli)
         /* Forward control messages (loopback). */
         receiver.pcm_control_handler =
             [&conn](const decltype(receiver.pcm_control) &instance) {
-                forward_struct(&instance, conn);
+                conn.forward(&instance);
             };
 
         LogReturnIf(handle_pcm(handle, &data, true));
