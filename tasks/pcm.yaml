@@ -15,5 +15,5 @@ tasks:
     factory: wigwam
     period_s: 0.01
     config:
-      # have Python determine 'hw:0,0' param
-      extra_exec_args: [pcm, "hw:0,0"]
+      card: IQaudIODAC
+      extra_exec_args: [pcm]
