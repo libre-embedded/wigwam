@@ -13,24 +13,24 @@ struct RuntimeStateBase
 {
     // need to de-couple
     double phase = 0.0;
+    PcmControl *pcm_control;
 
     /* Unix socket messaging. */
     Coral::MessageBuffer<mtu> buffer;
     byte_array<mtu> flat;
-
     using Dgram = EpollDgram<mtu, max_messages>;
     Dgram *conn = nullptr;
 
     /* PCM state. */
     snd_pcm_status_t *status;
-    PcmControl *pcm_control;
 
     struct sample_writer
     {
         uint8_t *head;
         int stride;
     };
-    std::array<sample_writer, Audio::sample_length> writers;
+    template <class T> using audio_array = std::array<T, Audio::sample_length>;
+    audio_array<sample_writer> writers;
 
     inline void initialize(const snd_pcm_channel_area_t *areas,
                            snd_pcm_uframes_t offset)
@@ -50,6 +50,21 @@ struct RuntimeStateBase
             writers[chn].head += offset * writers[chn].stride;
         }
     }
+
+    template <std::integral raw_sample_t>
+    inline void write_sample(audio_array<raw_sample_t> &samples)
+    {
+        for (auto chn = 0u; chn < samples.size(); chn++)
+        {
+            *((raw_sample_t *)writers[chn].head) = samples[chn];
+            writers[chn].head += writers[chn].stride;
+
+            if (conn)
+            {
+                buffer.template write<default_endian>(samples[chn]);
+            }
+        }
+    }
 };
 using RuntimeState = RuntimeStateBase<>;
 
@@ -62,27 +77,27 @@ static inline void handle_samples(const snd_pcm_channel_area_t *areas,
 {
     state->initialize(areas, offset);
 
-    /* fill the channel areas */
+    // decouple
     double phase = state->phase;
-    double step = max_phase * state->pcm_control->frequency /
+    double step = state->pcm_control->frequency * max_phase /
                   std::to_underlying(sample_rate);
+
+    RuntimeState::audio_array<raw_sample_t> scratch;
 
     while (count-- > 0)
     {
+        // decouple + split to separate channels
         raw_sample_t res =
             std::sin(phase) * std::numeric_limits<raw_sample_t>::max();
 
-        for (auto chn = 0u; chn < state->writers.size(); chn++)
+        for (auto chn = 0u; chn < scratch.size(); chn++)
         {
-            *((raw_sample_t *)state->writers[chn].head) = res;
-            state->writers[chn].head += state->writers[chn].stride;
-
-            if (state->conn)
-            {
-                state->buffer.write<default_endian>(res);
-            }
+            scratch[chn] = res;
         }
 
+        state->write_sample<raw_sample_t>(scratch);
+
+        // decouple
         phase += step;
         if (phase >= max_phase)
         {
@@ -90,6 +105,7 @@ static inline void handle_samples(const snd_pcm_channel_area_t *areas,
         }
     }
 
+    // decouple
     state->phase = phase;
 }
 
