@@ -58,19 +58,19 @@ class PhaseSamplerBase
 
     inline auto triangle(decltype(value) frequency)
     {
-        (void)frequency;
-        return 0.0;
+        auto phase = (value / (2.0 * std::numbers::pi)) * frequency;
+        return 2.0 * std::abs(2.0 * (phase - std::floor(0.5 + phase))) - 1;
     }
 
     inline auto square(decltype(value) frequency)
     {
-        (void)frequency;
-        return 0.0;
+        auto phase = (value / (2.0 * std::numbers::pi)) * frequency;
+        return (2.0 * std::floor(phase) - std::floor(2.0 * phase)) * 2.0 + 1.0;
     }
 
     inline auto sawtooth(decltype(value) frequency)
     {
-        auto phase = value * frequency / 2.0;
+        auto phase = (value / (2.0 * std::numbers::pi)) * frequency;
         return 2.0 * (phase - std::floor(0.5 + phase));
     }
 };
