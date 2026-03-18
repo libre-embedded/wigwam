@@ -7,6 +7,8 @@
 #ifndef WIGWAM_STRUCTS_PCMCONTROL_H
 #define WIGWAM_STRUCTS_PCMCONTROL_H
 
+#include "../enums/Note.h"
+#include "../enums/WaveShape.h"
 #include "../ifgen/common.h"
 
 namespace Wigwam
@@ -15,11 +17,15 @@ namespace Wigwam
 struct [[gnu::packed]] PcmControl
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 8;   /*!< PcmControl's identifier. */
-    static constexpr std::size_t size = 8; /*!< PcmControl's size in bytes. */
+    static constexpr struct_id_t id = 8;    /*!< PcmControl's identifier. */
+    static constexpr std::size_t size = 12; /*!< PcmControl's size in bytes. */
 
     /* Fields. */
     double frequency;
+    bool enable;
+    WaveShape shape = WaveShape_default;
+    Note note = Note_default;
+    int8_t octave_offset;
 
     /* Methods. */
     using Buffer = byte_array<size>;

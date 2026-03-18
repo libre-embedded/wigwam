@@ -15,7 +15,6 @@ template <std::integral raw_sample_t> class WaveformSynth
     SamplePoints points;
 
     /* Control structures. */
-    // add enum selecting a wave type + generic entry method
     PcmControl *pcm_control;
 
     inline void update(void)
@@ -33,15 +32,25 @@ template <std::integral raw_sample_t> class WaveformSynth
   protected:
     PhaseSampler phase;
 
+    inline auto get_frequency(Note note, int8_t octave_offset)
+    {
+        (void)note;
+        (void)octave_offset;
+        /* todo: use parameters to compute value instead */
+        return pcm_control->frequency;
+    }
+
     inline auto get_point(unsigned int channel)
     {
         auto result = 0.0;
 
-        // add business logic / controls
         (void)channel;
-        if (true)
+
+        if (pcm_control->enable)
         {
-            result = phase.sin(pcm_control->frequency);
+            result = phase.wave(
+                pcm_control->shape,
+                get_frequency(pcm_control->note, pcm_control->octave_offset));
         }
 
         return result;
