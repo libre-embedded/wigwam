@@ -47,14 +47,14 @@ struct StructReceiver
     McuDecoder mcu_decoder;
     struct_handler<decltype(mcu_decoder)> mcu_decoder_handler = nullptr;
 
+    Audio audio;
+    struct_handler<decltype(audio)> audio_handler = nullptr;
+
     PcmStatus pcm_status;
     struct_handler<decltype(pcm_status)> pcm_status_handler = nullptr;
 
     PcmControl pcm_control;
     struct_handler<decltype(pcm_control)> pcm_control_handler = nullptr;
-
-    Audio audio;
-    struct_handler<decltype(audio)> audio_handler = nullptr;
 
     non_struct_handler non_struct = nullptr;
 
@@ -227,6 +227,25 @@ struct StructReceiver
                 drop_message(len);
             }
             break;
+        case decltype(audio)::id:
+            if (len >= decltype(audio)::size)
+            {
+                audio.decode<endianness>(
+                    reinterpret_cast<const decltype(audio) *>(data)->raw_ro());
+
+                if (audio_handler)
+                {
+                    audio_handler(audio);
+                }
+
+                data += decltype(audio)::size;
+                len -= decltype(audio)::size;
+            }
+            else
+            {
+                drop_message(len);
+            }
+            break;
         case decltype(pcm_status)::id:
             if (len >= decltype(pcm_status)::size)
             {
@@ -261,25 +280,6 @@ struct StructReceiver
 
                 data += decltype(pcm_control)::size;
                 len -= decltype(pcm_control)::size;
-            }
-            else
-            {
-                drop_message(len);
-            }
-            break;
-        case decltype(audio)::id:
-            if (len >= decltype(audio)::size)
-            {
-                audio.decode<endianness>(
-                    reinterpret_cast<const decltype(audio) *>(data)->raw_ro());
-
-                if (audio_handler)
-                {
-                    audio_handler(audio);
-                }
-
-                data += decltype(audio)::size;
-                len -= decltype(audio)::size;
             }
             else
             {

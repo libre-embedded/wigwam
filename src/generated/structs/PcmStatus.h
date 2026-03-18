@@ -15,7 +15,7 @@ namespace Wigwam
 struct [[gnu::packed]] PcmStatus
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 7;    /*!< PcmStatus's identifier. */
+    static constexpr struct_id_t id = 8;    /*!< PcmStatus's identifier. */
     static constexpr std::size_t size = 16; /*!< PcmStatus's size in bytes. */
 
     /* Fields. */

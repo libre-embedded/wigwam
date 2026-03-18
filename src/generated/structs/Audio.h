@@ -15,7 +15,7 @@ namespace Wigwam
 struct [[gnu::packed]] Audio
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 9;   /*!< Audio's identifier. */
+    static constexpr struct_id_t id = 7;   /*!< Audio's identifier. */
     static constexpr std::size_t size = 4; /*!< Audio's size in bytes. */
 
     /* Fields. */

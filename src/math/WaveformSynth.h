@@ -44,12 +44,10 @@ template <std::integral raw_sample_t> class WaveformSynth
     {
         auto result = 0.0;
 
-        (void)channel;
-
         if (controls->enable)
         {
             result = phase.wave(
-                controls->shape,
+                controls->shape[channel],
                 get_frequency(controls->note, controls->octave_offset));
         }
 

@@ -17,12 +17,13 @@ namespace Wigwam
 struct [[gnu::packed]] PcmControl
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 8;   /*!< PcmControl's identifier. */
-    static constexpr std::size_t size = 4; /*!< PcmControl's size in bytes. */
+    static constexpr struct_id_t id = 9;   /*!< PcmControl's identifier. */
+    static constexpr std::size_t size = 5; /*!< PcmControl's size in bytes. */
 
     /* Fields. */
     bool enable;
-    WaveShape shape = WaveShape_default;
+    static constexpr std::size_t shape_length = 2;
+    WaveShape shape[shape_length] = {WaveShape_default, WaveShape_default};
     Note note = Note_default;
     int8_t octave_offset;
 

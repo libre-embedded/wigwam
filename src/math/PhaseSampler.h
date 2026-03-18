@@ -70,8 +70,8 @@ class PhaseSamplerBase
 
     inline auto sawtooth(decltype(value) frequency)
     {
-        (void)frequency;
-        return 0.0;
+        auto phase = value * frequency / 2.0;
+        return 2.0 * (phase - std::floor(0.5 + phase));
     }
 };
 using PhaseSampler = PhaseSamplerBase<>;
