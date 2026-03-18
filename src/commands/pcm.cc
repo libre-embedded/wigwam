@@ -258,8 +258,7 @@ void pcm_entry(Coral::CommandLine &cli)
 
     /* Message interface. */
     StructReceiver receiver;
-    data.synth.pcm_control = &receiver.pcm_control;
-    data.synth.pcm_control->frequency = 440.0;
+    data.synth.controls = &receiver.pcm_control;
 
     receiver.non_struct = [](const std::byte *data, std::size_t len) {
         std::cout << "custom message: '";

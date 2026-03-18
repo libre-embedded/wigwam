@@ -15,7 +15,7 @@ template <std::integral raw_sample_t> class WaveformSynth
     SamplePoints points;
 
     /* Control structures. */
-    PcmControl *pcm_control;
+    PcmControl *controls;
 
     inline void update(void)
     {
@@ -37,7 +37,7 @@ template <std::integral raw_sample_t> class WaveformSynth
         (void)note;
         (void)octave_offset;
         /* todo: use parameters to compute value instead */
-        return pcm_control->frequency;
+        return 440.0;
     }
 
     inline auto get_point(unsigned int channel)
@@ -46,11 +46,11 @@ template <std::integral raw_sample_t> class WaveformSynth
 
         (void)channel;
 
-        if (pcm_control->enable)
+        if (controls->enable)
         {
             result = phase.wave(
-                pcm_control->shape,
-                get_frequency(pcm_control->note, pcm_control->octave_offset));
+                controls->shape,
+                get_frequency(controls->note, controls->octave_offset));
         }
 
         return result;
