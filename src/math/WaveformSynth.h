@@ -3,6 +3,9 @@
 #include "PhaseSampler.h"
 #include "generated/structs/Audio.h"
 #include "generated/structs/PcmControl.h"
+#include <algorithm> // for octave clamp
+#include <array>
+#include <cmath>
 
 namespace Wigwam
 {
@@ -32,12 +35,29 @@ template <std::integral raw_sample_t> class WaveformSynth
   protected:
     PhaseSampler phase;
 
+    static constexpr auto middle_c_hz = 261.625565;
+
+    /**
+     * 1. Note Ratio Table (Essential 12TET math)
+     * These are 2^(n/12) for n = 0 to 11.
+     * 48-byte table(12 floats * 4 bytes)
+     */
+    static constexpr std::array<double, 12> twelve_tet = {
+        1.0,       1.0594631, 1.1224620, 1.1892071, 1.2599211, 1.3348398,
+        1.4142136, 1.4983071, 1.5874011, 1.6817928, 1.7817974, 1.8877486};
+
+    /**
+     * 1. Clamp to human hearing: C0 (offset -4) to C10 (offset +6)
+     * C0 is ~16Hz, C10 is ~16.7kHz. Beyond this is largely inaudible.
+     * branchless clamping
+     * 2. Compute base frequency for the 4th octave (Middle C)
+     * 3. Hardware-level octave shift (Fastest possible power-of-two)
+     * std::ldexp scales base_f by 2^safe_octave
+     */
     inline auto get_frequency(Note note, int8_t octave_offset)
     {
-        (void)note;
-        (void)octave_offset;
-        /* todo: use parameters to compute value instead */
-        return 440.0;
+        return std::ldexp(middle_c_hz * twelve_tet[std::to_underlying(note)],
+                          std::clamp<int8_t>(octave_offset, -4, 6));
     }
 
     inline auto get_point(unsigned int channel)
