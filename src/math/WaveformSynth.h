@@ -70,7 +70,7 @@ class WaveformSynth
         }
 
         /* Do analysis. */
-        auto result = ++frame_index == points.size();
+        auto result = ++frame_index == frame_points[0].size();
         if (result)
         {
             analyze(frame_data);
