@@ -16,7 +16,7 @@ namespace Wigwam
 struct [[gnu::packed]] PcmControl
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 10;  /*!< PcmControl's identifier. */
+    static constexpr struct_id_t id = 11;  /*!< PcmControl's identifier. */
     static constexpr std::size_t size = 8; /*!< PcmControl's size in bytes. */
 
     /* Fields. */

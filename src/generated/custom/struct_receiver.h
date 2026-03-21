@@ -8,6 +8,7 @@
 #define WIGWAM_CUSTOM_STRUCT_RECEIVER_H
 
 #include "../structs/Audio.h"
+#include "../structs/AudioFrameData.h"
 #include "../structs/CobsDecoder.h"
 #include "../structs/CobsEncoder.h"
 #include "../structs/McuDecoder.h"
@@ -50,6 +51,10 @@ struct StructReceiver
 
     Audio audio;
     struct_handler<decltype(audio)> audio_handler = nullptr;
+
+    AudioFrameData audio_frame_data;
+    struct_handler<decltype(audio_frame_data)> audio_frame_data_handler =
+        nullptr;
 
     PcmStatus pcm_status;
     struct_handler<decltype(pcm_status)> pcm_status_handler = nullptr;
@@ -244,6 +249,26 @@ struct StructReceiver
 
                 data += decltype(audio)::size;
                 len -= decltype(audio)::size;
+            }
+            else
+            {
+                drop_message(len);
+            }
+            break;
+        case decltype(audio_frame_data)::id:
+            if (len >= decltype(audio_frame_data)::size)
+            {
+                audio_frame_data.decode<endianness>(
+                    reinterpret_cast<const decltype(audio_frame_data) *>(data)
+                        ->raw_ro());
+
+                if (audio_frame_data_handler)
+                {
+                    audio_frame_data_handler(audio_frame_data);
+                }
+
+                data += decltype(audio_frame_data)::size;
+                len -= decltype(audio_frame_data)::size;
             }
             else
             {

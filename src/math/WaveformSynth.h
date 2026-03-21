@@ -1,35 +1,82 @@
 #pragma once
 
 #include "PhaseSampler.h"
+#include "generated/enums/FrameRate.h"
 #include "generated/structs/Audio.h"
+#include "generated/structs/AudioFrameData.h"
 #include "generated/structs/PcmControl.h"
 #include <algorithm> // for octave clamp
 #include <array>
 #include <cmath>
+#include <random>
 
 namespace Wigwam
 {
 
-template <std::integral raw_sample_t> class WaveformSynth
+template <class T> using audio_array = std::array<T, Audio::sample_length>;
+
+struct Rng
+{
+    Rng() : rd(), gen(rd()), dis(-1.0, 1.0)
+    {
+    }
+    std::random_device rd;
+    std::mt19937 gen;
+    std::uniform_real_distribution<> dis;
+};
+
+template <std::integral raw_sample_t,
+          auto frame_rate = std::to_underlying(FrameRate_default)>
+class WaveformSynth
 {
   public:
-    template <class T> using audio_array = std::array<T, Audio::sample_length>;
-    using SamplePoints = audio_array<raw_sample_t>;
-    SamplePoints points;
+    audio_array<raw_sample_t> points;
 
     /* Control structures. */
     PcmControl *controls;
 
-    inline void update(void)
+    /* Frame analysis. */
+    using frame_points_t = std::array<PhaseSampler::float_t,
+                                      PhaseSampler::sample_rate / frame_rate>;
+    audio_array<frame_points_t> frame_points;
+    uint16_t frame_index = 0;
+    Rng rng;
+
+    void analyze(AudioFrameData &output)
+    {
+        // these contain the per-channel sample data for this frame
+        (void)frame_points;
+
+        /* Random numbers. */
+        output.volume = rng.dis(rng.gen);
+        output.volumes[0] = rng.dis(rng.gen);
+        output.volumes[1] = rng.dis(rng.gen);
+        output.balance = rng.dis(rng.gen);
+    }
+
+    inline bool update(AudioFrameData &frame_data)
     {
         static_assert(std::is_signed_v<raw_sample_t>);
 
+        /* Update channels. */
         for (auto chn = 0u; chn < points.size(); chn++)
         {
-            points[chn] = std::clamp(get_point(chn), -1.0, 1.0) *
-                          std::numeric_limits<raw_sample_t>::max();
+            auto point = std::clamp(get_point(chn), -1.0, 1.0);
+
+            auto &frame = frame_points[chn];
+            frame[frame_index] = point;
+            points[chn] = point * std::numeric_limits<raw_sample_t>::max();
             channels[chn].phase.step();
         }
+
+        /* Do analysis. */
+        auto result = ++frame_index == points.size();
+        if (result)
+        {
+            analyze(frame_data);
+            frame_index = 0;
+        }
+        return result;
     }
 
   protected:

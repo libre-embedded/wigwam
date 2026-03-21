@@ -17,7 +17,7 @@ namespace Wigwam
 struct [[gnu::packed]] WaveControl
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 9;   /*!< WaveControl's identifier. */
+    static constexpr struct_id_t id = 10;  /*!< WaveControl's identifier. */
     static constexpr std::size_t size = 4; /*!< WaveControl's size in bytes. */
 
     /* Fields. */

@@ -7,11 +7,12 @@
 namespace Wigwam
 {
 
-template <auto sample_rate = std::to_underlying(SampleRate_default),
+template <auto _sample_rate = std::to_underlying(SampleRate_default),
           std::floating_point _float_t = double>
 class PhaseSamplerBase
 {
   public:
+    static constexpr auto sample_rate = _sample_rate;
     using float_t = _float_t;
     static constexpr auto epsilon = std::numeric_limits<float_t>::epsilon();
 

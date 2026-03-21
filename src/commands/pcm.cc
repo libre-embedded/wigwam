@@ -4,6 +4,7 @@
 #include "io/net/EpollDgram.h"
 #include "math/WaveformSynth.h"
 #include "pcm.h"
+#include <queue>
 
 namespace Wigwam
 {
@@ -36,7 +37,8 @@ struct RuntimeStateBase
             head += stride;
         }
     };
-    Synth::template audio_array<sample_writer> writers;
+    audio_array<sample_writer> writers;
+    std::queue<AudioFrameData> frame_data_q;
 
     inline void initialize(const snd_pcm_channel_area_t *areas,
                            snd_pcm_uframes_t offset)
@@ -61,18 +63,21 @@ struct RuntimeStateBase
                                snd_pcm_uframes_t offset, int count)
     {
         initialize(areas, offset);
+        bool do_send = conn != nullptr;
+        AudioFrameData frame_data;
+
         while (count-- > 0)
         {
-            synth.update();
+            if (synth.update(frame_data) and do_send)
+            {
+                frame_data_q.push(frame_data);
+            }
 
-            /* Handle other sources. */
-            (void)synth.points;
-
-            /* Publish samples and step synth. */
+            /* Publish samples. */
             for (auto chn = 0u; chn < synth.points.size(); chn++)
             {
                 writers[chn].write(synth.points[chn]);
-                if (conn)
+                if (do_send)
                 {
                     buffer.template write<default_endian>(synth.points[chn]);
                 }
@@ -153,6 +158,25 @@ inline int handle_pcm(snd_pcm_t *handle, RuntimeState *state,
         LogReturnValIfNot(
             ToBool(state->buffer.get_message(state->flat.data(), len)), -1);
         state->conn->send_message(state->flat.data(), len);
+
+        /* Publish frame data. */
+        if (not state->frame_data_q.empty())
+        {
+            auto frame_data = state->frame_data_q.back();
+            {
+                auto ctx = state->buffer.context();
+                ctx.point<default_endian>(&frame_data);
+            }
+            LogReturnValIfNot(
+                ToBool(state->buffer.get_message(state->flat.data(), len)),
+                -1);
+            state->conn->send_message(state->flat.data(), len);
+
+            while (not state->frame_data_q.empty())
+            {
+                state->frame_data_q.pop();
+            }
+        }
     }
     else
     {
