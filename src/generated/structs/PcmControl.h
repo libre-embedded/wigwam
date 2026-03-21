@@ -7,9 +7,8 @@
 #ifndef WIGWAM_STRUCTS_PCMCONTROL_H
 #define WIGWAM_STRUCTS_PCMCONTROL_H
 
-#include "../enums/Note.h"
-#include "../enums/WaveShape.h"
 #include "../ifgen/common.h"
+#include "WaveControl.h"
 
 namespace Wigwam
 {
@@ -17,15 +16,12 @@ namespace Wigwam
 struct [[gnu::packed]] PcmControl
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 9;   /*!< PcmControl's identifier. */
-    static constexpr std::size_t size = 5; /*!< PcmControl's size in bytes. */
+    static constexpr struct_id_t id = 10;  /*!< PcmControl's identifier. */
+    static constexpr std::size_t size = 8; /*!< PcmControl's size in bytes. */
 
     /* Fields. */
-    bool enable;
-    static constexpr std::size_t shape_length = 2;
-    WaveShape shape[shape_length] = {WaveShape_default, WaveShape_default};
-    Note note = Note_default;
-    int8_t octave_offset;
+    static constexpr std::size_t channel_length = 2;
+    WaveControl channel[channel_length];
 
     /* Methods. */
     using Buffer = byte_array<size>;
@@ -77,6 +73,10 @@ struct [[gnu::packed]] PcmControl
     inline void endian(void)
         requires(endianness != std::endian::native)
     {
+        for (std::size_t i = 0; i < channel_length; i++)
+        {
+            channel[i].endian<endianness>();
+        }
     }
 
     /**

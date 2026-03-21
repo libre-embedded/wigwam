@@ -16,6 +16,7 @@
 #include "../structs/Struct1.h"
 #include "../structs/Struct2.h"
 #include "../structs/Struct3.h"
+#include "../structs/WaveControl.h"
 #include <functional>
 
 namespace Wigwam
@@ -52,6 +53,9 @@ struct StructReceiver
 
     PcmStatus pcm_status;
     struct_handler<decltype(pcm_status)> pcm_status_handler = nullptr;
+
+    WaveControl wave_control;
+    struct_handler<decltype(wave_control)> wave_control_handler = nullptr;
 
     PcmControl pcm_control;
     struct_handler<decltype(pcm_control)> pcm_control_handler = nullptr;
@@ -260,6 +264,26 @@ struct StructReceiver
 
                 data += decltype(pcm_status)::size;
                 len -= decltype(pcm_status)::size;
+            }
+            else
+            {
+                drop_message(len);
+            }
+            break;
+        case decltype(wave_control)::id:
+            if (len >= decltype(wave_control)::size)
+            {
+                wave_control.decode<endianness>(
+                    reinterpret_cast<const decltype(wave_control) *>(data)
+                        ->raw_ro());
+
+                if (wave_control_handler)
+                {
+                    wave_control_handler(wave_control);
+                }
+
+                data += decltype(wave_control)::size;
+                len -= decltype(wave_control)::size;
             }
             else
             {

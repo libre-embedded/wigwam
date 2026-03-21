@@ -17,6 +17,7 @@ class PhaseSamplerBase
 
     float_t angle_rad = {};
     float_t phase_time = {};
+    float_t previous = {};
     uint16_t step_index = {};
 
     static constexpr auto tau = std::numbers::pi * 2.0;
@@ -85,8 +86,11 @@ class PhaseSamplerBase
         auto result =
             (2.0 * std::floor(phase) - std::floor(2.0 * phase)) * 2.0 + 1.0;
 
-        // todo - instead of oscillating between -1 and 1, stop at 0 during
-        // transition ('trapezoidal' wave)
+        if (result != previous and previous != 0.0)
+        {
+            result = 0.0;
+        }
+        previous = result;
 
         return result;
     }

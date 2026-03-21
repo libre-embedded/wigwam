@@ -28,15 +28,19 @@ template <std::integral raw_sample_t> class WaveformSynth
         {
             points[chn] = std::clamp(get_point(chn), -1.0, 1.0) *
                           std::numeric_limits<raw_sample_t>::max();
+            channels[chn].phase.step();
         }
-        phase.step();
     }
 
   protected:
-    bool prev_enable = false;
-    PhaseSampler phase;
-    PhaseSampler::float_t prev_point;
-    bool do_decay = false;
+    struct ChannelControl
+    {
+        bool prev_enable;
+        bool do_decay;
+        PhaseSampler phase;
+        PhaseSampler::float_t prev_point;
+    };
+    audio_array<ChannelControl> channels = {};
 
     static constexpr auto middle_c_hz = 261.625565;
 
@@ -67,38 +71,40 @@ template <std::integral raw_sample_t> class WaveformSynth
     {
         auto result = 0.0;
 
-        if (controls->enable)
+        auto &ctl = controls->channel[channel];
+        auto &state = channels[channel];
+
+        if (ctl.enable)
         {
-            if (controls->enable != prev_enable)
+            if (not state.prev_enable)
             {
-                phase.reset();
+                state.phase.reset();
             }
 
-            result = phase.wave(
-                controls->shape[channel],
-                get_frequency(controls->note, controls->octave_offset));
+            result = state.phase.wave(
+                ctl.shape, get_frequency(ctl.note, ctl.octave_offset));
 
-            do_decay = false;
+            state.do_decay = false;
         }
-        else if (controls->enable != prev_enable)
+        else if (state.prev_enable)
         {
-            do_decay = true;
+            state.do_decay = true;
         }
 
-        if (do_decay)
+        if (state.do_decay)
         {
-            if (std::abs(prev_point) <= PhaseSampler::epsilon)
+            if (std::abs(state.prev_point) <= PhaseSampler::epsilon)
             {
-                do_decay = false;
+                state.do_decay = false;
             }
             else
             {
-                result = std::abs(prev_point) * 0.99995;
+                result = std::abs(state.prev_point) * 0.9995;
             }
         }
 
-        prev_enable = controls->enable;
-        prev_point = result;
+        state.prev_enable = ctl.enable;
+        state.prev_point = result;
 
         return result;
     }
