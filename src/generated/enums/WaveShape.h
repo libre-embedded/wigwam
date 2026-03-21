@@ -23,7 +23,7 @@ enum class WaveShape : uint8_t
 };
 static_assert(sizeof(WaveShape) == 1);
 
-static constexpr enum_id_t WaveShape_id = 7;
+static constexpr enum_id_t WaveShape_id = 8;
 
 static constexpr auto WaveShape_default = WaveShape::SINE;
 

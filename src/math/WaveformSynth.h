@@ -33,7 +33,10 @@ template <std::integral raw_sample_t> class WaveformSynth
     }
 
   protected:
+    bool prev_enable = false;
     PhaseSampler phase;
+    PhaseSampler::float_t prev_point;
+    bool do_decay = false;
 
     static constexpr auto middle_c_hz = 261.625565;
 
@@ -66,10 +69,36 @@ template <std::integral raw_sample_t> class WaveformSynth
 
         if (controls->enable)
         {
+            if (controls->enable != prev_enable)
+            {
+                phase.reset();
+            }
+
             result = phase.wave(
                 controls->shape[channel],
                 get_frequency(controls->note, controls->octave_offset));
+
+            do_decay = false;
         }
+        else if (controls->enable != prev_enable)
+        {
+            do_decay = true;
+        }
+
+        if (do_decay)
+        {
+            if (std::abs(prev_point) <= PhaseSampler::epsilon)
+            {
+                do_decay = false;
+            }
+            else
+            {
+                result = std::abs(prev_point) * 0.99995;
+            }
+        }
+
+        prev_enable = controls->enable;
+        prev_point = result;
 
         return result;
     }

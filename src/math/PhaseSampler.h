@@ -7,29 +7,32 @@
 namespace Wigwam
 {
 
-template <auto sample_rate = std::to_underlying(SampleRate_default)>
+template <auto sample_rate = std::to_underlying(SampleRate_default),
+          std::floating_point _float_t = double>
 class PhaseSamplerBase
 {
   public:
-    double angle_rad = {};
-    double phase_time = {};
+    using float_t = _float_t;
+    static constexpr auto epsilon = std::numeric_limits<float_t>::epsilon();
+
+    float_t angle_rad = {};
+    float_t phase_time = {};
+    uint16_t step_index = {};
 
     static constexpr auto tau = std::numbers::pi * 2.0;
     static constexpr auto step_dt = 1.0 / sample_rate;
     static constexpr auto step_rad = tau * step_dt;
 
+    inline void reset(void)
+    {
+        angle_rad = {};
+        phase_time = {};
+    }
+
     inline void step(void)
     {
         angle_rad += step_rad;
-        if (angle_rad >= tau)
-        {
-            angle_rad -= tau;
-        }
         phase_time += step_dt;
-        if (phase_time >= 1.0)
-        {
-            phase_time -= 1.0;
-        }
     }
 
     inline auto wave(WaveShape shape, decltype(angle_rad) frequency)
@@ -54,6 +57,12 @@ class PhaseSamplerBase
             break;
         }
 
+        if (phase_time >= 1.0 and std::abs(result) <= epsilon)
+        {
+            angle_rad = std::fmod(angle_rad, tau);
+            phase_time = std::fmod(phase_time, 1.0);
+        }
+
         return result;
     }
 
@@ -72,7 +81,14 @@ class PhaseSamplerBase
     inline auto square(decltype(angle_rad) frequency)
     {
         auto phase = phase_time * frequency;
-        return (2.0 * std::floor(phase) - std::floor(2.0 * phase)) * 2.0 + 1.0;
+
+        auto result =
+            (2.0 * std::floor(phase) - std::floor(2.0 * phase)) * 2.0 + 1.0;
+
+        // todo - instead of oscillating between -1 and 1, stop at 0 during
+        // transition ('trapezoidal' wave)
+
+        return result;
     }
 
     inline auto sawtooth(decltype(angle_rad) frequency)

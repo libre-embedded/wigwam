@@ -31,7 +31,7 @@ enum class Note : uint8_t
 };
 static_assert(sizeof(Note) == 1);
 
-static constexpr enum_id_t Note_id = 8;
+static constexpr enum_id_t Note_id = 9;
 
 static constexpr auto Note_default = Note::C;
 
