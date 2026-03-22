@@ -42,16 +42,29 @@ class WaveformSynth
     uint16_t frame_index = 0;
     Rng rng;
 
+    struct ChannelData
+    {
+        decltype(std::declval<AudioChannelData>().peak) peak;
+        decltype(std::declval<AudioChannelData>().clip) clip;
+    };
+    audio_array<ChannelData> channel_data;
+
     void analyze(AudioFrameData &output)
     {
+        // already populated:
+        // output.channel[i].peak
+        // output.channel[i].clip
+
         // these contain the per-channel sample data for this frame
         (void)frame_points;
 
         /* Random numbers. */
         output.volume = rng.dis(rng.gen);
-        output.volumes[0] = rng.dis(rng.gen);
-        output.volumes[1] = rng.dis(rng.gen);
         output.balance = rng.dis(rng.gen);
+        for (auto i = 0u; i < AudioFrameData::channel_length; i++)
+        {
+            output.channel[i].volume = rng.dis(rng.gen);
+        }
     }
 
     inline bool update(AudioFrameData &frame_data)
@@ -61,9 +74,22 @@ class WaveformSynth
         /* Update channels. */
         for (auto chn = 0u; chn < points.size(); chn++)
         {
-            auto point = std::clamp(get_point(chn), -1.0, 1.0);
+            auto &chan = channel_data[chn];
+            auto raw = get_point(chn);
 
+            // do further synthesis
+
+            /* Peak and clip detection. */
+            auto raw_abs = std::abs(raw);
+            if (not chan.clip and raw_abs > 1.0)
+            {
+                chan.clip = true;
+            }
+            chan.peak = std::max(raw_abs, chan.peak);
+
+            /* Finalize point. */
             auto &frame = frame_points[chn];
+            auto point = std::clamp(raw, -1.0, 1.0);
             frame[frame_index] = point;
             points[chn] = point * std::numeric_limits<raw_sample_t>::max();
             channels[chn].phase.step();
@@ -73,7 +99,23 @@ class WaveformSynth
         auto result = ++frame_index == frame_points[0].size();
         if (result)
         {
+            /* Forward some parameters. */
+            for (auto i = 0u; i < channel_data.size(); i++)
+            {
+                auto &chan = channel_data[i];
+                frame_data.channel[i].peak = chan.peak;
+                frame_data.channel[i].clip = chan.clip;
+            }
+
             analyze(frame_data);
+
+            /* Reset tracking state. */
+            for (auto i = 0u; i < channel_data.size(); i++)
+            {
+                auto &chan = channel_data[i];
+                chan.peak = 0;
+                chan.clip = false;
+            }
             frame_index = 0;
         }
         return result;
