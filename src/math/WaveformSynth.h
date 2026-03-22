@@ -49,6 +49,9 @@ class WaveformSynth
     };
     audio_array<ChannelData> channel_data;
 
+    /**
+     * Performs frame-level analysis using RMS, balance math
+     */
     void analyze(AudioFrameData &output)
     {
         // already populated:
@@ -56,20 +59,44 @@ class WaveformSynth
         // output.channel[i].clip
 
         // these contain the per-channel sample data for this frame
-        (void)frame_points;
+        // (void)frame_points;
 
-        /* Random numbers. */
-        output.volume = rng.dis(rng.gen);
-        output.balance = rng.dis(rng.gen);
+        const double inv_samples =
+            1.0 / static_cast<double>(frame_points[0].size());
+        const double epsilon = 1e-15;
+        double sum_all_vols = 0.0;
+
         for (auto i = 0u; i < AudioFrameData::channel_length; i++)
         {
-            output.channel[i].volume = rng.dis(rng.gen);
+            double sum_sq = 0.0;
+            const auto &samples = frame_points[i];
+
+            // RMS: sum of squares reflects percieved loudness better than
+            // peaks.
+            for (const double sample : samples)
+            {
+                sum_sq += sample * sample;
+            }
+
+            output.channel[i].volume = std::sqrt(sum_sq * inv_samples);
+            sum_all_vols += output.channel[i].volume;
         }
+
+        /* Calculate global metrics. */
+        output.volume =
+            sum_all_vols / static_cast<double>(AudioFrameData::channel_length);
+
+        // Basic L/R balance calculation
+        const double L = output.channel[0].volume;
+        const double R = output.channel[1].volume;
+        output.balance = (R - L) / (R + L + epsilon);
     }
 
     inline bool update(AudioFrameData &frame_data)
     {
         static_assert(std::is_signed_v<raw_sample_t>);
+        const double raw_max =
+            static_cast<double>(std::numeric_limits<raw_sample_t>::max());
 
         /* Update channels. */
         for (auto chn = 0u; chn < points.size(); chn++)
@@ -79,19 +106,25 @@ class WaveformSynth
 
             // do further synthesis
 
-            /* Peak and clip detection. */
+            /* Peak and clip detection (Branchless). */
             auto raw_abs = std::abs(raw);
-            if (not chan.clip and raw_abs > 1.0)
-            {
-                chan.clip = true;
-            }
+
+            // Replaces 'if (not chan.clip and raw_abs > 1.0)'.
+            // Uses a bitwise OR:
+            // once it becomes true, it stays true for rest of frame.
+            chan.clip |= (raw_abs > 1.0);
+
+            // Replaces 'if (raw_abs > chan.peak) chan.peak = raw_abs'.
+            // Most compilers turn std::max into a single 'maxsd' CPU
+            // instruction.
             chan.peak = std::max(raw_abs, chan.peak);
 
             /* Finalize point. */
             auto &frame = frame_points[chn];
             auto point = std::clamp(raw, -1.0, 1.0);
             frame[frame_index] = point;
-            points[chn] = point * std::numeric_limits<raw_sample_t>::max();
+            // apparently ints sound better to hardware
+            points[chn] = static_cast<raw_sample_t>(point * raw_max);
             channels[chn].phase.step();
         }
 
@@ -113,7 +146,7 @@ class WaveformSynth
             for (auto i = 0u; i < channel_data.size(); i++)
             {
                 auto &chan = channel_data[i];
-                chan.peak = 0;
+                chan.peak = 0.0;
                 chan.clip = false;
             }
             frame_index = 0;
