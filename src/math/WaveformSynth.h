@@ -87,8 +87,8 @@ class WaveformSynth
             sum_all_vols / static_cast<double>(AudioFrameData::channel_length);
 
         // Basic L/R balance calculation
-        const double L = output.channel[0].volume;
-        const double R = output.channel[1].volume;
+        const double L = output.channel[1].volume;
+        const double R = output.channel[0].volume;
         output.balance = (R - L) / (R + L + epsilon);
     }
 
