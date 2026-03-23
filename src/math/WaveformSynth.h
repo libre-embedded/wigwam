@@ -96,9 +96,40 @@ class WaveformSynth
         output.balance = (R - L) / (R + L + PhaseSampler::epsilon);
     }
 
+    class PhononState
+    {
+      public:
+        PhononState(const Phonon &_phonon)
+        {
+            phonon = _phonon;
+            num_points = std::ceil(phonon.duration / (1.0 / phonon.frequency));
+        }
+
+        float_t value(unsigned int channel)
+        {
+            (void)channel;
+            return apply_gain(phase.wave(phonon.shape, phonon.frequency),
+                              phonon.gain_db);
+        }
+
+        bool decrement(void)
+        {
+            auto result = --num_points == 0;
+            phase.step();
+            return result;
+        }
+
+        Phonon phonon;
+        float_t period;
+        PhaseSampler phase;
+        uint32_t num_points;
+    };
+
+    std::vector<PhononState> phonon_v;
+
     inline void handle_phonon(const Phonon &phonon)
     {
-        (void)phonon;
+        phonon_v.emplace_back(phonon);
     }
 
     inline bool update(AudioFrameData &frame_data)
@@ -113,8 +144,11 @@ class WaveformSynth
             auto &chan = channel_data[chn];
             auto raw = get_point(chn);
 
-            // do further synthesis
-            // handle phonos
+            /* Handle phonons. */
+            for (auto &phonon : phonon_v)
+            {
+                raw += phonon.value(chn);
+            }
 
             /* Apply gain. */
             raw = apply_gain(raw, controls->gain_db);
@@ -137,6 +171,15 @@ class WaveformSynth
             // apparently ints sound better to hardware
             points[chn] = static_cast<raw_sample_t>(point * raw_max);
             channels[chn].phase.step();
+        }
+
+        /* Decrement points and remove completed phonons. */
+        for (auto it = phonon_v.begin(); it != phonon_v.end();)
+        {
+            if ((*it).decrement())
+            {
+                it = phonon_v.erase(it);
+            }
         }
 
         /* Do analysis. */
