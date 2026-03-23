@@ -15,6 +15,7 @@
 #include "../structs/McuDecoder.h"
 #include "../structs/PcmControl.h"
 #include "../structs/PcmStatus.h"
+#include "../structs/Phonon.h"
 #include "../structs/Struct1.h"
 #include "../structs/Struct2.h"
 #include "../structs/Struct3.h"
@@ -66,6 +67,9 @@ struct StructReceiver
 
     WaveControl wave_control;
     struct_handler<decltype(wave_control)> wave_control_handler = nullptr;
+
+    Phonon phonon;
+    struct_handler<decltype(phonon)> phonon_handler = nullptr;
 
     PcmControl pcm_control;
     struct_handler<decltype(pcm_control)> pcm_control_handler = nullptr;
@@ -335,6 +339,26 @@ struct StructReceiver
 
                 data += decltype(wave_control)::size;
                 len -= decltype(wave_control)::size;
+            }
+            else
+            {
+                drop_message(len);
+            }
+            break;
+        case decltype(phonon)::id:
+            if (len >= decltype(phonon)::size)
+            {
+                phonon.decode<endianness>(
+                    reinterpret_cast<const decltype(phonon) *>(data)
+                        ->raw_ro());
+
+                if (phonon_handler)
+                {
+                    phonon_handler(phonon);
+                }
+
+                data += decltype(phonon)::size;
+                len -= decltype(phonon)::size;
             }
             else
             {

@@ -16,6 +16,9 @@ namespace Wigwam
 
 enum class Note : uint8_t
 {
+    A,
+    Bb /*!< As */,
+    B,
     C,
     Db /*!< Cs */,
     D,
@@ -24,16 +27,13 @@ enum class Note : uint8_t
     F,
     Gb /*!< Fs */,
     G,
-    Ab /*!< Gs */,
-    A,
-    Bb /*!< As */,
-    B
+    Ab /*!< Gs */
 };
 static_assert(sizeof(Note) == 1);
 
 static constexpr enum_id_t Note_id = 9;
 
-static constexpr auto Note_default = Note::C;
+static constexpr auto Note_default = Note::A;
 
 /**
  * Converts Note to a C string.
@@ -47,6 +47,15 @@ inline const char *to_string(Note instance)
 
     switch (instance)
     {
+    case Note::A:
+        result = "A";
+        break;
+    case Note::Bb:
+        result = "Bb";
+        break;
+    case Note::B:
+        result = "B";
+        break;
     case Note::C:
         result = "C";
         break;
@@ -74,15 +83,6 @@ inline const char *to_string(Note instance)
     case Note::Ab:
         result = "Ab";
         break;
-    case Note::A:
-        result = "A";
-        break;
-    case Note::Bb:
-        result = "Bb";
-        break;
-    case Note::B:
-        result = "B";
-        break;
     }
 
     return result;
@@ -105,7 +105,19 @@ inline bool from_string(const char *data, Note &output)
 {
     bool result = false;
 
-    if ((result = !strncmp(data, "C", 1)))
+    if ((result = !strncmp(data, "A", 1)))
+    {
+        output = Note::A;
+    }
+    else if ((result = !strncmp(data, "Bb", 2)))
+    {
+        output = Note::Bb;
+    }
+    else if ((result = !strncmp(data, "B", 1)))
+    {
+        output = Note::B;
+    }
+    else if ((result = !strncmp(data, "C", 1)))
     {
         output = Note::C;
     }
@@ -140,18 +152,6 @@ inline bool from_string(const char *data, Note &output)
     else if ((result = !strncmp(data, "Ab", 2)))
     {
         output = Note::Ab;
-    }
-    else if ((result = !strncmp(data, "A", 1)))
-    {
-        output = Note::A;
-    }
-    else if ((result = !strncmp(data, "Bb", 2)))
-    {
-        output = Note::Bb;
-    }
-    else if ((result = !strncmp(data, "B", 1)))
-    {
-        output = Note::B;
     }
 
     return result;

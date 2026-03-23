@@ -169,7 +169,7 @@ class WaveformSynth
     };
     audio_array<ChannelControl> channels = {};
 
-    static constexpr auto middle_c_hz = 261.625565;
+    static constexpr auto middle_a_hz = 208.0;
 
     /**
      * 1. Note Ratio Table (Essential 12TET math)
@@ -190,7 +190,7 @@ class WaveformSynth
      */
     inline auto get_frequency(Note note, int8_t octave_offset)
     {
-        return std::ldexp(middle_c_hz * twelve_tet[std::to_underlying(note)],
+        return std::ldexp(middle_a_hz * twelve_tet[std::to_underlying(note)],
                           std::clamp<int8_t>(octave_offset, -4, 6));
     }
 
