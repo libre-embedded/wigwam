@@ -16,10 +16,11 @@ namespace Wigwam
 struct [[gnu::packed]] PcmControl
 {
     /* Constant attributes. */
-    static constexpr struct_id_t id = 12;  /*!< PcmControl's identifier. */
-    static constexpr std::size_t size = 8; /*!< PcmControl's size in bytes. */
+    static constexpr struct_id_t id = 12;   /*!< PcmControl's identifier. */
+    static constexpr std::size_t size = 32; /*!< PcmControl's size in bytes. */
 
     /* Fields. */
+    double gain = 1.0;
     static constexpr std::size_t channel_length = 2;
     WaveControl channel[channel_length];
 
@@ -73,6 +74,7 @@ struct [[gnu::packed]] PcmControl
     inline void endian(void)
         requires(endianness != std::endian::native)
     {
+        gain = handle_endian<endianness>(gain);
         for (std::size_t i = 0; i < channel_length; i++)
         {
             channel[i].endian<endianness>();
