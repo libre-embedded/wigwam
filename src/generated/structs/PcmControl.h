@@ -20,7 +20,7 @@ struct [[gnu::packed]] PcmControl
     static constexpr std::size_t size = 32; /*!< PcmControl's size in bytes. */
 
     /* Fields. */
-    double gain_db = 1.0;
+    double gain_db = 0.0;
     static constexpr std::size_t channel_length = 2;
     WaveControl channel[channel_length];
 
