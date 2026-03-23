@@ -102,7 +102,9 @@ class WaveformSynth
         PhononState(const Phonon &_phonon)
         {
             phonon = _phonon;
-            num_points = std::ceil(phonon.duration / (1.0 / phonon.frequency));
+            auto period = (1.0 / phonon.frequency);
+            num_points = (period * std::ceil(phonon.duration / period)) *
+                         PhaseSampler::sample_rate;
         }
 
         float_t value(unsigned int channel)
@@ -121,8 +123,8 @@ class WaveformSynth
 
         Phonon phonon;
         float_t period;
-        PhaseSampler phase;
         uint32_t num_points;
+        PhaseSampler phase = {};
     };
 
     std::vector<PhononState> phonon_v;
@@ -176,9 +178,13 @@ class WaveformSynth
         /* Decrement points and remove completed phonons. */
         for (auto it = phonon_v.begin(); it != phonon_v.end();)
         {
-            if ((*it).decrement())
+            if (it->decrement())
             {
                 it = phonon_v.erase(it);
+            }
+            else
+            {
+                ++it;
             }
         }
 
