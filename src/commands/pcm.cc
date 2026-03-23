@@ -323,6 +323,12 @@ void pcm_entry(Coral::CommandLine &cli)
                 conn.forward(&instance);
             };
 
+        /* Phonon handler. */
+        receiver.phonon_handler =
+            [&data](const decltype(receiver.phonon) &instance) {
+                data.synth.handle_phonon(instance);
+            };
+
         /* Send initial state feedback. */
         conn.forward(&receiver.pcm_control);
 

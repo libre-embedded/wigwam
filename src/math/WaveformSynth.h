@@ -96,6 +96,11 @@ class WaveformSynth
         output.balance = (R - L) / (R + L + PhaseSampler::epsilon);
     }
 
+    inline void handle_phonon(const Phonon &phonon)
+    {
+        (void)phonon;
+    }
+
     inline bool update(AudioFrameData &frame_data)
     {
         static_assert(std::is_signed_v<raw_sample_t>);
@@ -109,6 +114,7 @@ class WaveformSynth
             auto raw = get_point(chn);
 
             // do further synthesis
+            // handle phonos
 
             /* Apply gain. */
             raw = apply_gain(raw, controls->gain_db);
@@ -169,16 +175,22 @@ class WaveformSynth
     };
     audio_array<ChannelControl> channels = {};
 
-    static constexpr auto middle_a_hz = 208.0;
+    /* based on 432, add a tuning enum? */
+    static constexpr auto middle_a_hz = 216.0;
 
-    /**
-     * 1. Note Ratio Table (Essential 12TET math)
-     * These are 2^(n/12) for n = 0 to 11.
-     * 48-byte table(12 floats * 4 bytes)
-     */
-    static constexpr std::array<double, 12> twelve_tet = {
-        1.0,       1.0594631, 1.1224620, 1.1892071, 1.2599211, 1.3348398,
-        1.4142136, 1.4983071, 1.5874011, 1.6817928, 1.7817974, 1.8877486};
+    static constexpr std::array<float_t, 12> twelve_tet = {
+        1.0,
+        std::pow(2, 1 / 12),
+        std::pow(2, 2 / 12),
+        std::pow(2, 3 / 12),
+        std::pow(2, 4 / 12),
+        std::pow(2, 5 / 12),
+        std::pow(2, 6 / 12),
+        std::pow(2, 7 / 12),
+        std::pow(2, 8 / 12),
+        std::pow(2, 9 / 12),
+        std::pow(2, 10 / 12),
+        std::pow(2, 11 / 12)};
 
     /**
      * 1. Clamp to human hearing: C0 (offset -4) to C10 (offset +6)
@@ -222,14 +234,8 @@ class WaveformSynth
 
         if (state.do_decay)
         {
-            if (std::abs(state.prev_point) <= PhaseSampler::epsilon)
-            {
-                state.do_decay = false;
-            }
-            else
-            {
-                result = std::abs(state.prev_point) * 0.9995;
-            }
+            result = state.prev_point * 0.9995;
+            state.do_decay = std::abs(result) > PhaseSampler::epsilon;
         }
 
         state.prev_enable = ctl.enable;

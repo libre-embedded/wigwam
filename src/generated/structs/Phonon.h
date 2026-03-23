@@ -7,7 +7,6 @@
 #ifndef WIGWAM_STRUCTS_PHONON_H
 #define WIGWAM_STRUCTS_PHONON_H
 
-#include "../enums/Note.h"
 #include "../enums/WaveShape.h"
 #include "../ifgen/common.h"
 
@@ -18,14 +17,13 @@ struct [[gnu::packed]] Phonon
 {
     /* Constant attributes. */
     static constexpr struct_id_t id = 12;   /*!< Phonon's identifier. */
-    static constexpr std::size_t size = 19; /*!< Phonon's size in bytes. */
+    static constexpr std::size_t size = 25; /*!< Phonon's size in bytes. */
 
     /* Fields. */
     double gain_db = 0.0;
     double duration;
+    double frequency;
     WaveShape shape = WaveShape_default;
-    Note note = Note_default;
-    int8_t octave_offset = 0;
 
     /* Methods. */
     using Buffer = byte_array<size>;
@@ -79,6 +77,7 @@ struct [[gnu::packed]] Phonon
     {
         gain_db = handle_endian<endianness>(gain_db);
         duration = handle_endian<endianness>(duration);
+        frequency = handle_endian<endianness>(frequency);
     }
 
     /**
