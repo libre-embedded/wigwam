@@ -54,13 +54,6 @@ class WaveformSynth
      */
     void analyze(AudioFrameData &output)
     {
-        // already populated:
-        // output.channel[i].peak
-        // output.channel[i].clip
-
-        // these contain the per-channel sample data for this frame
-        // (void)frame_points;
-
         const double inv_samples =
             1.0 / static_cast<double>(frame_points[0].size());
         const double epsilon = 1e-15;
@@ -87,15 +80,18 @@ class WaveformSynth
             sum_all_vols / static_cast<double>(AudioFrameData::channel_length);
 
         // Basic L/R balance calculation
+        // todo: use alsa to determine true L/R channel mapping
         const double L = output.channel[1].volume;
         const double R = output.channel[0].volume;
+        // todo: use volume as scalar for final balance (avoid balance swings
+        //       at low volume)
         output.balance = (R - L) / (R + L + epsilon);
     }
 
     inline bool update(AudioFrameData &frame_data)
     {
         static_assert(std::is_signed_v<raw_sample_t>);
-        const double raw_max =
+        static constexpr double raw_max =
             static_cast<double>(std::numeric_limits<raw_sample_t>::max());
 
         /* Update channels. */
