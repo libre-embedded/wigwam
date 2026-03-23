@@ -36,8 +36,9 @@ class WaveformSynth
     PcmControl *controls;
 
     /* Frame analysis. */
-    using frame_points_t = std::array<PhaseSampler::float_t,
-                                      PhaseSampler::sample_rate / frame_rate>;
+    using float_t = PhaseSampler::float_t;
+    static constexpr auto num_points = PhaseSampler::sample_rate / frame_rate;
+    using frame_points_t = std::array<float_t, num_points>;
     audio_array<frame_points_t> frame_points;
     uint16_t frame_index = 0;
     Rng rng;
@@ -49,14 +50,21 @@ class WaveformSynth
     };
     audio_array<ChannelData> channel_data;
 
+    static inline float_t apply_gain(float_t value, float_t gain_db,
+                                     float_t base = 10.0)
+    {
+        //  convert dB(log) to linear (scalar)
+        return value * std::pow(base, (gain_db / (2 * base)));
+    }
+
+    static constexpr double inv_samples =
+        1.0 / static_cast<double>(num_points);
+
     /**
      * Performs frame-level analysis using RMS, balance math
      */
     void analyze(AudioFrameData &output)
     {
-        const double inv_samples =
-            1.0 / static_cast<double>(frame_points[0].size());
-        const double epsilon = 1e-15;
         double sum_all_vols = 0.0;
 
         for (auto i = 0u; i < AudioFrameData::channel_length; i++)
@@ -85,7 +93,7 @@ class WaveformSynth
         const double R = output.channel[0].volume;
         // todo: use volume as scalar for final balance (avoid balance swings
         //       at low volume)
-        output.balance = (R - L) / (R + L + epsilon);
+        output.balance = (R - L) / (R + L + PhaseSampler::epsilon);
     }
 
     inline bool update(AudioFrameData &frame_data)
@@ -101,6 +109,9 @@ class WaveformSynth
             auto raw = get_point(chn);
 
             // do further synthesis
+
+            /* Apply gain. */
+            raw = apply_gain(raw, controls->gain_db);
 
             /* Peak and clip detection (Branchless). */
             auto raw_abs = std::abs(raw);
@@ -197,8 +208,10 @@ class WaveformSynth
                 state.phase.reset();
             }
 
-            result = state.phase.wave(
-                ctl.shape, get_frequency(ctl.note, ctl.octave_offset));
+            result = apply_gain(
+                state.phase.wave(ctl.shape,
+                                 get_frequency(ctl.note, ctl.octave_offset)),
+                ctl.gain_db);
 
             state.do_decay = false;
         }
