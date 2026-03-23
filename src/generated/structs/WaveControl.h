@@ -25,7 +25,7 @@ struct [[gnu::packed]] WaveControl
     bool enable = false;
     WaveShape shape = WaveShape_default;
     Note note = Note_default;
-    double gain = 1.0;
+    double gain_db = 0.0;
     int8_t octave_offset = 0;
 
     /* Methods. */
@@ -78,7 +78,7 @@ struct [[gnu::packed]] WaveControl
     inline void endian(void)
         requires(endianness != std::endian::native)
     {
-        gain = handle_endian<endianness>(gain);
+        gain_db = handle_endian<endianness>(gain_db);
     }
 
     /**

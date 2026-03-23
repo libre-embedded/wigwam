@@ -20,7 +20,7 @@ struct [[gnu::packed]] PcmControl
     static constexpr std::size_t size = 32; /*!< PcmControl's size in bytes. */
 
     /* Fields. */
-    double gain = 1.0;
+    double gain_db = 1.0;
     static constexpr std::size_t channel_length = 2;
     WaveControl channel[channel_length];
 
@@ -74,7 +74,7 @@ struct [[gnu::packed]] PcmControl
     inline void endian(void)
         requires(endianness != std::endian::native)
     {
-        gain = handle_endian<endianness>(gain);
+        gain_db = handle_endian<endianness>(gain_db);
         for (std::size_t i = 0; i < channel_length; i++)
         {
             channel[i].endian<endianness>();

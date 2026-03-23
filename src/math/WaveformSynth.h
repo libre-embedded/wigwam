@@ -105,12 +105,10 @@ class WaveformSynth
             /* Peak and clip detection (Branchless). */
             auto raw_abs = std::abs(raw);
 
-            // Replaces 'if (not chan.clip and raw_abs > 1.0)'.
             // Uses a bitwise OR:
             // once it becomes true, it stays true for rest of frame.
             chan.clip |= (raw_abs > 1.0);
 
-            // Replaces 'if (raw_abs > chan.peak) chan.peak = raw_abs'.
             // Most compilers turn std::max into a single 'maxsd' CPU
             // instruction.
             chan.peak = std::max(raw_abs, chan.peak);
