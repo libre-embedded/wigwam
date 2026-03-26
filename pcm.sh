@@ -4,4 +4,4 @@ set -e
 
 ninja opt
 
-./venv/bin/runtimepy arbiter ./tasks/pcm.yaml
+chrt -f 30 ./venv/bin/runtimepy arbiter ./tasks/pcm.yaml
