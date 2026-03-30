@@ -5,6 +5,9 @@ description: The supreme art of war is to subdue the enemy without fighting.
 
 main_branch: main
 
+ci_local:
+  - "- run: sudo apt-get install libasound2-dev"
+
 version:
   major: 0
   minor: 1

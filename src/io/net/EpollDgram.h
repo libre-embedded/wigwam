@@ -76,6 +76,20 @@ class EpollDgram : public EpollMixin,
         return result;
     }
 
+    template <ifgen_struct T> inline Coral::Result forward(const T *elem)
+    {
+        Coral::MessageBuffer<T::size + sizeof(struct_id_t)> buffer;
+        {
+            auto ctx = buffer.context();
+            ctx.template point<default_endian>(elem);
+        }
+
+        std::size_t len = 0;
+        byte_array<T::size + sizeof(struct_id_t)> flat;
+        LogFailIfNot(ToBool(buffer.get_message(flat.data(), len)));
+        return send_message(flat.data(), len);
+    }
+
     MessageCallback callback;
 
   protected:

@@ -1,3 +1,5 @@
+#pragma once
+
 /* third-party */
 #include "coral/io/FdManager.h"
 

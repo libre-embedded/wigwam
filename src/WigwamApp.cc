@@ -19,10 +19,9 @@ static bool signal_handler(int fd, uint32_t events)
     while (read(fd, &signal, sizeof(signalfd_siginfo)) ==
            sizeof(signalfd_siginfo))
     {
-        std::cout << "READ SIGNAL INFO" << std::endl;
+        CORAL_LOGGER.log("Received signal: (%u) %s.\n", signal.ssi_signo,
+                         strsignal(signal.ssi_signo));
     }
-
-    std::cout << "received signal" << std::endl;
 
     return true;
 }
