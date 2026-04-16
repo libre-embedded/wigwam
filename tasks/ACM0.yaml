@@ -16,7 +16,7 @@ tasks:
     factory: wigwam
     period_s: 0.01
     config:
-      extra_exec_args: [cobs, /dev/ttyACM0, 2000000]
+      extra_exec_args: [cobs, /dev/ttyACM0, 3000000]
       markdown: |
         # COBS UART
 

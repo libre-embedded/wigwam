@@ -59,7 +59,7 @@ void cobs_entry(Coral::CommandLine &cli)
             CobsEncoder::size + CobsDecoder::size + (2 * sizeof(struct_id_t));
 
         /* Create connection. */
-        EpollDgram<1024, 8> conn(app.epoll, rx_name, tx_name);
+        EpollDgram<1024, 16> conn(app.epoll, rx_name, tx_name);
 
         Coral::MessageBuffer<buf_siz, 1> buffer;
         byte_array<buf_siz> raw;
