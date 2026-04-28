@@ -37,3 +37,15 @@ tasks:
           text: Test
           payload:
             cli: ["a", "b", "c"]
+
+        - key: *env
+          text: Info
+          payload:
+            exec:
+              args: [picotool, info]
+
+        - key: *env
+          text: App
+          payload:
+            exec:
+              args: [picotool, reboot]
