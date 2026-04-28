@@ -27,3 +27,13 @@ tasks:
           # variant: success
           payload:
             cli: [bootloader]
+
+        - key: *env
+          text: Reset
+          payload:
+            cli: [reset]
+
+        - key: *env
+          text: Test
+          payload:
+            cli: ["a", "b", "c"]
