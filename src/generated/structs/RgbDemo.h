@@ -17,10 +17,10 @@ struct [[gnu::packed]] RgbDemo
 {
     /* Constant attributes. */
     static constexpr struct_id_t id = 2;    /*!< RgbDemo's identifier. */
-    static constexpr std::size_t size = 15; /*!< RgbDemo's size in bytes. */
+    static constexpr std::size_t size = 48; /*!< RgbDemo's size in bytes. */
 
     /* Fields. */
-    static constexpr std::size_t leds_length = 5;
+    static constexpr std::size_t leds_length = 16;
     Rgb leds[leds_length];
 
     /* Methods. */
