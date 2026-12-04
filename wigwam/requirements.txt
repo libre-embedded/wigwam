@@ -1,7 +1,7 @@
 # Workflow tasks.
 vmklib>=2.0.12
 yambs>=3.1.6
-ifgen>=4.8.0
+ifgen>=4.8.2
 
 # Documentation.
 sphinx
